@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carbon Sense: the carbon of every kWh</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="viz-root">
+<header>
+  <h1>Carbon Sense</h1>
+  <p class="lede">The carbon of every kWh, by place and hour. Open method. Every gap published.</p>
+  <p id="stale" class="banner" role="status"></p>
+</header>
+<main>
+  <section id="tiles" class="tiles" aria-label="System summary"></section>
+
+  <section>
+    <h2>One zone, hour by hour</h2>
+    <div class="controls">
+      <label for="zone">Zone</label>
+      <select id="zone"></select>
+      <label for="days">Show</label>
+      <select id="days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">Whole window</option></select>
+      <label for="from">From day</label>
+      <input id="from" type="number" min="1" value="1">
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="key k1"></i>Consumed here (footprint), with its range</span>
+      <span><i class="key k2"></i>One extra kWh (marginal, impact)</span>
+    </div>
+    <div id="chart" class="chart" tabindex="0" aria-label="Hourly carbon intensity chart. The table below holds the same zones as numbers."></div>
+    <p id="zonefacts" class="note"></p>
+  </section>
+
+  <section>
+    <h2>All zones</h2>
+    <p class="note">Grams of CO2 per kWh, direct emissions, window average. "Produced" is what the zone's own plants emit per kWh. "Consumed" follows the power through the wires, including imports and storage.</p>
+    <div class="scroll"><table id="zones"></table></div>
+  </section>
+
+  <section>
+    <h2>What we do not know</h2>
+    <p class="note">A number is only as good as the data behind it. This is the full list of gaps and of every assumed value standing in for missing data. If you have a better source, it replaces the assumption.</p>
+    <div id="gapsummary" class="tiles"></div>
+    <h3>Zones by data confidence</h3>
+    <div class="scroll"><table id="gapzones"></table></div>
+    <h3>Known gaps</h3>
+    <div class="scroll"><table id="knowngaps"></table></div>
+    <h3>Assumed values</h3>
+    <div class="scroll"><table id="assumptions"></table></div>
+  </section>
+
+  <section>
+    <h2>Check it yourself</h2>
+    <p class="note" id="verify"></p>
+    <h3>Fixed conventions</h3>
+    <ol id="conventions" class="note"></ol>
+  </section>
+</main>
+<footer><p id="source" class="note"></p></footer>
+<script src="app.js"></script>
+</body>
+</html>

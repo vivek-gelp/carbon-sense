@@ -1,0 +1,7 @@
+README.md
+pyproject.toml
+carbon_sense.egg-info/PKG-INFO
+carbon_sense.egg-info/SOURCES.txt
+carbon_sense.egg-info/dependency_links.txt
+carbon_sense.egg-info/requires.txt
+carbon_sense.egg-info/top_level.txt

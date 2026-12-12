@@ -1,0 +1,14 @@
+zone,intensity_g_per_kwh,basis,checked
+Denmark,100,ASSUMED: wind-heavy mix; replace with measured data when the source reports it fully,2026-12-11
+United Kingdom,180,ASSUMED: gas and wind mix,2026-12-11
+Russia,350,ASSUMED,2026-12-11
+Ukraine,300,ASSUMED,2026-12-11
+Turkey,420,ASSUMED,2026-12-11
+Serbia,700,ASSUMED: lignite-heavy,2026-12-11
+Bosnia-Herzegovina,700,ASSUMED: lignite-heavy,2026-12-11
+North Macedonia,600,ASSUMED,2026-12-11
+Albania,20,ASSUMED: hydro,2026-12-11
+Montenegro,400,ASSUMED,2026-12-11
+Moldova,600,ASSUMED,2026-12-11
+Malta,400,ASSUMED,2026-12-11
+Northern Ireland,300,ASSUMED,2026-12-11

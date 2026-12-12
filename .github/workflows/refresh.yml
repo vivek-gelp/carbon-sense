@@ -1,0 +1,35 @@
+name: refresh
+# Daily: fetch the last 30 full days from the source, rebuild, and publish the served window on the
+# `served-data` branch (main is never written by this job). Also runnable by hand.
+on:
+  schedule:
+    - cron: "40 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Build the rolling 30-day window
+        run: |
+          START=$(date -u -d "today 00:00 -31 days" +%Y-%m-%dT%H:%MZ)
+          python -m services.jobs.build_month --fetch --raw "$RUNNER_TEMP/raw" --start "$START" --hours 720 \
+            --out "$RUNNER_TEMP/out" --served data/served/latest
+      - name: Publish on the served-data branch
+        run: |
+          git config user.name "carbon-sense refresh"
+          git config user.email "noreply@github.com"
+          git checkout -B served-data
+          git add data/served/latest
+          git commit -m "Served window built $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+          git push --force origin served-data
