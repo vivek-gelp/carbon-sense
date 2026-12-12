@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: carbon-sense
+Version: 0.1.0
+Summary: The carbon of every kWh, by place and hour: open method, every gap published.
+Requires-Python: >=3.12
+Requires-Dist: numpy>=2.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: ruff>=0.6; extra == "dev"

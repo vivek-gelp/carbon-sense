@@ -20,3 +20,6 @@ exclude = ["data/raw", "out"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E731", "E741", "B023"]
+
+[tool.setuptools]
+packages = []          # not a library: tests and jobs run from the repo root
