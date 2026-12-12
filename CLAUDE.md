@@ -4,7 +4,7 @@
 The carbon of every kWh of electricity, by place and hour, worldwide: what a kWh used here carried (footprint) and what one more or one less kWh changes (impact). Open method, deterministic math, every data gap published. Spec: `docs/spec.md`. Method: `docs/methodology.md`.
 
 ## Stack
-Python 3.12+, numpy only for the engine. Static web page in `apps/web` (no build step). Later: own database (one per product), scheduled runs in GitHub Actions. No AGPL code (PyPSA-Earth, Electricity Maps contrib excluded; do not copy from them).
+Python 3.12+, numpy only for the engine. Static web page in `apps/web` (no build step). Read API and MCP endpoint in `apps/api` (standard library only). Later: own database (one per product), scheduled runs in GitHub Actions. No AGPL code (PyPSA-Earth, Electricity Maps contrib excluded; do not copy from them).
 
 ## Layout and folder rules
 `data/sources/<source>` and `data/registry` -> `layers/<layer>` -> `features/<feature>` -> `apps/web`, plus `services/jobs` and `shared/method`.
@@ -21,8 +21,9 @@ python -m pytest -q
 ruff check .
 python scripts/check_readmes.py
 python scripts/check_imports.py
-python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --fetch
+python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --served data/served/2026-11 --fetch
 python -m http.server -d apps/web 8000
+CARBON_SENSE_API_TOKENS=dev python -m apps.api 8010      # live API and MCP, reads data/served
 ```
 
 ## Method rules (these are the product)
@@ -39,5 +40,6 @@ python -m http.server -d apps/web 8000
 - Every parser and calculation has tests on real sample files or hand-worked cases; one smoke test per screen; a bug fix starts with a failing test.
 - Raw data kept untouched with fetch date, URL and hash; validate on ingest and stop on failure; every output shows source and as-of date; stale data must look stale.
 - Secrets only in environment settings. Customer meter data never goes in the repo.
-- Other products (renewables-globe, open-re-forecast, plant-ledger) are separate repos and databases. Never copy their code; exchange data through versioned contracts in `docs/contracts/`.
+- One owner per dataset: this repo collects European hourly generation and flows once and serves them, with the carbon results, through `apps/api` (HTTP and MCP) under the contracts in `docs/contracts/`. Other products (renewables-globe, open-re-forecast, plant-ledger, power-paper-trade) are separate repos and databases: never copy their code or keep copies of their data, and they read ours from the API.
+- The API is closed without a token until the source's republication terms are confirmed.
 - Decisions a later session would have to ask again go in `docs/decisions/`.

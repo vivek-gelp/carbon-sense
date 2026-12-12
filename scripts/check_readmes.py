@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADINGS = ["Purpose", "Inputs", "Outputs", "How to run and test", "Depends on", "How it fails", "Data freshness", "Owner and status"]
-PARENTS = ["data/sources", "layers", "features", "apps", "shared"]
+PARENTS = ["data/sources", "layers", "features", "apps", "shared"]  # data/served holds built files, not code
 EXTRA = ["data/registry", "services/jobs"]
 
 

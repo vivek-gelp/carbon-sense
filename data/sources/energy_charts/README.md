@@ -16,7 +16,7 @@ Fetch and parse hourly generation by fuel, load, storage and cross-border physic
 `shared/method`.
 
 ## How it fails
-`IngestError` stops the run on a missing field, fewer than two time steps, large negative generation, or a country with no generation series. A country that reports too little is not an error here: `layers/balance` moves it to the boundary and the gap register says why.
+`IngestError` stops the run on a missing field, fewer than two time steps, large negative generation, or a country with no generation series. When the source answers 404 for a country and window, that is recorded in the `.meta.json` and the country is kept as an empty zone (published as not modelled); a 429 rate limit is retried after 20, 60 and 120 seconds. A country that reports too little is not an error here: `layers/balance` moves it to the boundary and the gap register says why.
 
 ## Data freshness
 The source updates within hours; values can be revised for weeks, so results are marked preliminary. Licence terms for republication are not yet confirmed (listed as a known gap).

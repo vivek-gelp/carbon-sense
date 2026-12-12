@@ -55,7 +55,8 @@ def build(state: GridState) -> Balance:
         supply = gen_all[zi].sum(axis=0) + state.discharge[zi] - state.charge[zi] + net_imp
         completeness = float(np.nanmean(supply) / np.nanmean(state.load[zi])) if has_load else float("nan")
         ok = coverage >= MIN_COVERAGE and has_load and completeness >= MIN_COMPLETENESS
-        reason = None if ok else ("no load reported" if not has_load else
+        reason = None if ok else ("the source has no data for this window" if not has_load and coverage == 0 else
+                                  "no load reported" if not has_load else
                                   f"generation reported in {coverage:.0%} of hours" if coverage < MIN_COVERAGE else
                                   f"reported supply covers {completeness:.0%} of load")
         stats[z] = {"status": "modelled" if ok else "boundary", "reason": reason,

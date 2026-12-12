@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import json
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -37,7 +38,7 @@ def url_for(kind: str, country: str, start: str, end: str) -> str:
     return f"{API}/{kind}?country={country}&start={start}&end={end}"
 
 
-def fetch(raw_dir: str | Path, countries: list[str], start: str, end: str, pause: float = 0.5) -> list[Path]:
+def fetch(raw_dir: str | Path, countries: list[str], start: str, end: str, pause: float = 1.0) -> list[Path]:
     """Download raw files that are missing. Never overwrites: raw data is kept untouched."""
     raw_dir = Path(raw_dir)
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -45,11 +46,27 @@ def fetch(raw_dir: str | Path, countries: list[str], start: str, end: str, pause
     for c in countries:
         for kind in KINDS:
             path = raw_dir / f"{kind}_{c}.json"
-            if path.exists():
+            if path.exists() or path.with_suffix(".meta.json").exists():
                 continue
             url = url_for(kind, c, start, end)
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "carbon-sense"}), timeout=120) as r:
-                body = r.read()
+            body = None
+            for wait in (20, 60, 120, None):                 # the source rate-limits: back off, never hammer
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "carbon-sense"}), timeout=120) as r:
+                        body = r.read()
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code == 404:
+                        break
+                    if e.code != 429 or wait is None:
+                        raise
+                    time.sleep(wait)
+            if body is None:
+                # The source has nothing for this country and window: record it; the zone becomes "not modelled".
+                path.with_suffix(".meta.json").write_text(json.dumps(
+                    {"url": url, "fetched_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), "status": 404}, indent=1))
+                time.sleep(pause)
+                continue
             path.write_bytes(body)
             meta = {"url": url, "fetched_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
                     "sha256": hashlib.sha256(body).hexdigest(), "bytes": len(body)}
@@ -86,6 +103,10 @@ def _read(path: Path, required: tuple[str, ...]) -> dict:
     return d
 
 
+def _meta(path: Path) -> dict:
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 def parse(raw_dir: str | Path, countries: list[str], start: str, n_hours: int) -> GridState:
     """Read raw files into a GridState. start is ISO date-time in UTC, e.g. 2026-11-01T00:00Z."""
     raw_dir = Path(raw_dir)
@@ -93,6 +114,11 @@ def parse(raw_dir: str | Path, countries: list[str], start: str, n_hours: int) -
     zones = [COUNTRIES[c] for c in countries]
     per_zone, fuels, flows, sources = [], [], {}, []
     for c in countries:
+        metas = {k: _meta(raw_dir / f"{k}_{c}.meta.json") for k in KINDS}
+        if any(m.get("status") == 404 and not (raw_dir / f"{k}_{c}.json").exists() for k, m in metas.items()):
+            per_zone.append(({}, np.full(n_hours, np.nan), np.zeros(n_hours), np.zeros(n_hours)))   # source had no data
+            sources += [{"file": f"{k}_{c}.json", **m} for k, m in metas.items()]
+            continue
         pp = _read(raw_dir / f"public_power_{c}.json", ("unix_seconds", "production_types"))
         cb = _read(raw_dir / f"cbpf_{c}.json", ("unix_seconds", "countries"))
         gen, load = {}, np.full(n_hours, np.nan)

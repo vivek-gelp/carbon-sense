@@ -58,3 +58,26 @@ def test_stops_on_large_negative_generation(tmp_path):
 
 def test_url():
     assert url_for("cbpf", "de", "a", "b") == "https://api.energy-charts.info/cbpf?country=de&start=a&end=b"
+
+
+def test_country_the_source_has_no_data_for_is_kept_as_an_empty_zone(tmp_path):
+    """The source answers 404 for a country in some windows. That is a gap to publish, not a reason to stop."""
+    for f in SAMPLES.glob("*.json"):
+        if "_at" not in f.name:
+            shutil.copy(f, tmp_path / f.name)
+    for kind in ("public_power", "cbpf"):
+        (tmp_path / f"{kind}_at.meta.json").write_text(json.dumps({"url": "u", "status": 404}))
+    s = parse(tmp_path, CODES, START, 48)
+    at = s.zones.index("Austria")
+    assert np.isnan(s.gen[at]).all() and np.isnan(s.load[at]).all()
+    assert any(src.get("status") == 404 for src in s.sources)
+    from layers.balance import build
+    b = build(s)
+    assert "Austria" in b.boundary and b.stats["Austria"]["status"] == "boundary"
+
+
+def test_missing_file_without_a_recorded_404_still_stops(tmp_path):
+    for f in SAMPLES.glob("*_de.json"):
+        shutil.copy(f, tmp_path / f.name)
+    with pytest.raises(IngestError, match="unreadable"):
+        parse(tmp_path, ["de", "fr"], START, 48)

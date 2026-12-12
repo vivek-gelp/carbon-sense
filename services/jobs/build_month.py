@@ -88,19 +88,47 @@ def run(raw: str, start: str, hours: int, countries: list[str] | None = None) ->
                  "raw_files": state.sources, "unit": "g CO2 per kWh, direct, at grid level (network losses included in consumption)"},
         "system": system, "audit": audit, "zones": zones, "hourly": hourly, "first_hour_unix": int(bal.hours[0]),
     }
-    return {"result": result, "gaps": register}
+    return {"result": result, "gaps": register, "grid": _grid(bal, state.sources, start, hours)}
 
 
-def write(out_dir: str, built: dict, web_dir: str | None, now: str) -> dict:
+def _grid(bal, sources, start: str, hours: int) -> dict:
+    """The cleaned hourly energy data this product owns and serves (grid-data/v1). MW, hourly means, UTC."""
+    ints = lambda x: np.round(x).astype(int).tolist()  # noqa: E731
+    names = bal.zones + bal.boundary
+    zones = {}
+    for i, z in enumerate(bal.zones):
+        net = np.concatenate([bal.imports[i] - bal.imports[:, i], bal.ext_imports[i] - bal.ext_exports_by[i]])
+        zones[z] = {
+            "generation": {k: ints(bal.gen[i, j]) for j, k in enumerate(bal.fuels) if bal.gen[i, j].any()},
+            "unobserved_generation": ints(bal.unobserved[i]),
+            "consumption": ints(bal.consumption[i]),
+            "storage_charge": ints(bal.charge[i]), "storage_discharge": ints(bal.discharge[i]),
+            "net_import": {names[m]: ints(net[m]) for m in range(len(names)) if np.abs(net[m]).max() >= 0.5},
+        }
+    return {"meta": {"contract": "grid-data/v1", "window_start": start, "hours": hours, "state": "preliminary",
+                     "unit": "MW, hourly mean, UTC; net_import positive = into the zone",
+                     "source": "Energy-Charts (Fraunhofer ISE), api.energy-charts.info: public_power and cbpf",
+                     "raw_files": sources, "not_modelled": {b: bal.stats[b]["reason"] for b in bal.boundary if b in bal.stats}},
+            "first_hour_unix": int(bal.hours[0]), "zones": zones}
+
+
+def write(out_dir: str, built: dict, web_dir: str | None, now: str, served_dir: str | None = None) -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    digest = content_hash(built)
+    digest = content_hash({"result": built["result"], "gaps": built["gaps"]})   # grid data is input, not result
     built["result"]["meta"]["generated_at"] = now
     built["result"]["meta"]["payload_sha256"] = digest
     for target in [out] + ([Path(web_dir)] if web_dir else []):
         target.mkdir(parents=True, exist_ok=True)
         (target / "carbon.json").write_text(json.dumps(built["result"], separators=(",", ":")))
         (target / "gaps.json").write_text(json.dumps(built["gaps"], indent=1))
+    built["grid"]["meta"]["generated_at"] = now
+    for target in [out] + ([Path(served_dir)] if served_dir else []):
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "grid.json").write_text(json.dumps(built["grid"], separators=(",", ":")))
+        if served_dir and target != out:
+            (target / "carbon.json").write_text(json.dumps(built["result"], separators=(",", ":")))
+            (target / "gaps.json").write_text(json.dumps(built["gaps"], indent=1))
     log = (Path(web_dir) if web_dir else out) / "evidence_log.jsonl"
     entry = evidence_log.append(log, "window-build", digest, now, "preliminary",
                                 f"{built['result']['meta']['window_start']} +{built['result']['meta']['hours']}h, {METHOD_VERSION}")
@@ -114,6 +142,7 @@ def main(argv=None):
     ap.add_argument("--hours", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--web", default=None, help="also write served files here (e.g. apps/web/data)")
+    ap.add_argument("--served", default=None, help="also write the API's window folder here (e.g. data/served/2026-11)")
     ap.add_argument("--countries", default=None, help="comma-separated country codes; default all")
     ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--now", default=None)
@@ -124,7 +153,7 @@ def main(argv=None):
         fetch(a.raw, countries, a.start, end)
     built = run(a.raw, a.start, a.hours, countries)
     now = a.now or dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-    entry = write(a.out, built, a.web, now)
+    entry = write(a.out, built, a.web, now, a.served)
     s = built["result"]["system"]
     print(f"{s['zones']} zones, average {s['average_g_per_kwh']} g/kWh, marginal {s['marginal_up_g_per_kwh']} g/kWh, "
           f"conservation residual {s['conservation_residual']:.1e}; log entry {entry['seq']} {entry['hash'][:12]}")
