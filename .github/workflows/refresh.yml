@@ -34,9 +34,12 @@ jobs:
             --out "$RUNNER_TEMP/out" --served data/served/latest --web apps/web/data
       - name: Publish on the served-data branch
         run: |
-          git config user.name "carbon-sense refresh"
-          git config user.email "noreply@github.com"
+          # Vercel's free plan builds a private repo only for commits authored by the account owner.
+          # Vivek chose (13 Dec 2026) to have this job sign with his GitHub no-reply identity.
+          # The commit message says the refresh job made it. See docs/decisions/2026-12-13-refresh-commit-author.md.
+          git config user.name "vivek-gelp"
+          git config user.email "1644618+vivek-gelp@users.noreply.github.com"
           git checkout -B served-data
           git add -f data/served/latest apps/web/data
-          git commit -m "Served window built $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+          git commit -m "Served window built $(date -u +%Y-%m-%dT%H:%MZ) by the refresh job (automated, run $GITHUB_RUN_ID)" || exit 0
           git push --force origin served-data
