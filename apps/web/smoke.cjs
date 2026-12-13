@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(url);
   await page.waitForSelector('#zones tbody tr');
-  const out = await page.evaluate(() => ({
+  let out = await page.evaluate(() => ({
     zones: document.querySelectorAll('#zones tbody tr').length,
     gapZones: document.querySelectorAll('#gapzones tbody tr').length,
     knownGaps: document.querySelectorAll('#knowngaps tbody tr').length,
@@ -20,6 +20,19 @@ const { chromium } = require('playwright');
     source: document.querySelector('#source').textContent,
     verify: document.querySelector('#verify').textContent,
   }));
+  // Try your own data: the example, then a real file, then a bad file
+  await page.click('#sample');
+  await page.waitForSelector('#owntiles[data-ready]');
+  out.ownExample = await page.$$eval('#owntiles .tile b', (n) => n.map((x) => x.textContent));
+  if (process.env.METER_FILE) {
+    await page.evaluate(() => { delete document.querySelector('#owntiles').dataset.ready; });
+    await page.setInputFiles('#file', process.env.METER_FILE);
+    await page.waitForSelector('#owntiles[data-ready]');
+    out.ownFile = await page.$$eval('#owntiles .tile b', (n) => n.map((x) => x.textContent));
+    await page.setInputFiles('#file', { name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('time,kwh\n2026-11-01T00:00Z,abc\n') });
+    await page.waitForSelector('#ownerror:not([hidden])');
+    out.ownError = await page.textContent('#ownerror');
+  }
   if (shot) await page.screenshot({ path: shot, fullPage: true });
   await browser.close();
   console.log(JSON.stringify({ errors, ...out }));

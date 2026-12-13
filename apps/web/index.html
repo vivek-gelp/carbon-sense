@@ -34,6 +34,20 @@
   </section>
 
   <section>
+    <h2>Try your own data</h2>
+    <p class="note">Pick a file of hourly or 15-minute readings (two columns: time in UTC, kWh) for the zone chosen above. The file is read in your browser and is not sent anywhere.</p>
+    <div class="controls">
+      <label for="mode">This file is</label>
+      <select id="mode"><option value="use">electricity I used</option><option value="gen">electricity my plant generated</option></select>
+      <input id="file" type="file" accept=".csv,text/csv" aria-label="Meter file (CSV)">
+      <button id="sample" type="button">Use an example factory</button>
+    </div>
+    <p id="ownerror" class="banner" role="alert" hidden></p>
+    <div id="owntiles" class="tiles"></div>
+    <p id="ownnote" class="note"></p>
+  </section>
+
+  <section>
     <h2>All zones</h2>
     <p class="note">Grams of CO2 per kWh, direct emissions, window average. "Produced" is what the zone's own plants emit per kWh. "Consumed" follows the power through the wires, including imports and storage.</p>
     <div class="scroll"><table id="zones"></table></div>

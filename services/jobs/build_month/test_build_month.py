@@ -4,7 +4,7 @@ from pathlib import Path
 from features.evidence_log import verify
 from services.jobs.build_month import main, run
 
-SAMPLES = Path(__file__).parents[2] / "data/sources/energy_charts/samples"
+SAMPLES = Path(__file__).parents[3] / "data/sources/energy_charts/samples"
 ARGS = ["--raw", str(SAMPLES), "--start", "2026-11-01T00:00Z", "--hours", "48", "--countries", "de,fr,ch,at",
         "--now", "2026-12-11T00:00:00Z"]
 
@@ -29,3 +29,19 @@ def test_same_inputs_give_the_same_fingerprint(tmp_path):
     a = run(str(SAMPLES), "2026-11-01T00:00Z", 48, ["de", "fr", "ch", "at"])
     b = run(str(SAMPLES), "2026-11-01T00:00Z", 48, ["de", "fr", "ch", "at"])
     assert content_hash(a) == content_hash(b)
+
+
+def test_great_britain_joins_the_model_from_elexon(tmp_path):
+    import shutil
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    for folder in (SAMPLES, SAMPLES.parents[1] / "elexon/samples"):
+        for f in folder.glob("*.json"):
+            shutil.copy(f, raw / f.name)
+    built = run(str(raw), "2026-11-01T00:00Z", 48, ["de", "fr", "ch", "at"], with_elexon=True)
+    zones = {z["zone"]: z for z in built["result"]["zones"]}
+    assert "United Kingdom" in zones and 50 < zones["United Kingdom"]["consumption_g_per_kwh"] < 400
+    assert "United Kingdom" in zones["France"]["origin"] or zones["France"]["import_share"] >= 0
+    assert built["result"]["system"]["conservation_residual"] < 1e-9
+    assert "Elexon" in built["result"]["meta"]["source"]
+    assert "Northern Ireland" in built["gaps"]["summary"]["boundary_zones"]

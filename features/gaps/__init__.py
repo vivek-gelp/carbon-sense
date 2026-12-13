@@ -27,6 +27,11 @@ KNOWN_GAPS = [
      "closes_with": "reservoir levels and inflows"},
     {"gap": "Marginal response shares are learned from one window of history", "effect": "noisy for small zones",
      "closes_with": "longer history; operator-published marginal units"},
+    {"gap": "Great Britain is seen at transmission level only: rooftop solar and small wind appear as lower demand",
+     "effect": "United Kingdom intensity is per kWh of transmission demand, slightly above the true figure on sunny hours",
+     "closes_with": "the system operator's embedded solar and wind estimates"},
+    {"gap": "Northern Ireland is not modelled", "effect": "flows between Great Britain, Ireland and Northern Ireland use an assumed intensity",
+     "closes_with": "SEMO / EirGrid all-island data"},
     {"gap": "Results are preliminary: source data can be revised", "effect": "all values", "closes_with": "settlement-grade data, then a final record"},
     {"gap": "Source data licence terms not yet confirmed for republication", "effect": "publication", "closes_with": "written terms from each source"},
 ]

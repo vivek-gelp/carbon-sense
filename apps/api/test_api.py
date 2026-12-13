@@ -136,3 +136,27 @@ def test_mcp_errors_are_clean():
     assert handle("POST", "/mcp", {}, AUTH, b"not json")[0] == 400
     assert handle("POST", "/mcp", {}, AUTH, b"[1]")[0] == 400
     assert handle("POST", "/mcp", {}, AUTH, b"x" * 70000)[0] == 413
+
+
+def test_hosted_adapter(served):
+    """The root api/index.py only adapts: a real HTTP round trip through it gives the same answer as handle()."""
+    import importlib.util
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+    spec = importlib.util.spec_from_file_location("hosted_index", Path(__file__).parents[2] / "api/index.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.handler.log_message = lambda *a, **k: None
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), mod.handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_address[1]}/api/index?__path="
+        req = urllib.request.Request(base + "/v1/carbon-intensity&zone=France&start=2026-11-01T00:00Z&end=2026-11-01T03:00Z", headers=AUTH)
+        with urllib.request.urlopen(req, timeout=10) as r:
+            body = json.loads(r.read())
+        assert body == get("/v1/carbon-intensity", zone="France", start="2026-11-01T00:00Z", end="2026-11-01T03:00Z")[1]
+        with urllib.request.urlopen(base + "/v1/health", timeout=10) as r:
+            assert json.loads(r.read()) == {"ok": True}
+    finally:
+        srv.shutdown()

@@ -34,3 +34,25 @@ def test_large_actions_are_refused():
     check_small(np.array([5.0]), np.array([1000.0]))
     with pytest.raises(LargeActionError):
         check_small(np.array([50.0]), np.array([1000.0]))
+
+
+def test_impact_statement_solar_in_surplus_hours_saves_less_than_the_average_method_claims():
+    from features.impact import impact_statement
+    mer = np.array([50.0, 50.0, 600.0, 600.0])                     # midday surplus, evening gas
+    avg = np.array([300.0, 300.0, 300.0, 300.0])
+    zone = np.full(4, 50_000.0)
+    s = impact_statement(mer, zone, avg, generation_kwh=np.array([1000.0, 1000.0, 0.0, np.nan]))
+    assert s["plant"]["saving_kg"] == pytest.approx(100.0) and s["plant"]["by_average_grid_factor_kg"] == pytest.approx(600.0)
+    assert s["plant"]["difference_from_average_method_kg"] == pytest.approx(-500.0) and s["plant"]["hours_missing"] == 1
+    b = impact_statement(mer, zone, avg, charge_kwh=np.array([1000.0, 0, 0, 0]), discharge_kwh=np.array([0, 0, 850.0, 0]))
+    assert b["storage"]["saving_kg"] == pytest.approx(460.0) and b["storage"]["round_trip_efficiency"] == pytest.approx(0.85)
+    assert "not a tradable credit" in s["kind"]
+
+
+def test_impact_statement_refuses_large_plants_and_empty_requests():
+    from features.impact import impact_statement
+    mer, zone = np.array([100.0]), np.array([1000.0])
+    with pytest.raises(LargeActionError):
+        impact_statement(mer, zone, mer, generation_kwh=np.array([50_000.0]))        # 50 MW in a 1,000 MW zone
+    with pytest.raises(ValueError):
+        impact_statement(mer, zone, mer)

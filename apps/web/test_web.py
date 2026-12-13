@@ -2,6 +2,7 @@
 import functools
 import http.server
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -45,8 +46,9 @@ def test_screen_loads_and_shows_results_and_gaps(tmp_path):
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
+        meter = WEB.parents[1] / "services/jobs/statement/samples/synthetic_factory_meter_15min.csv"
         r = subprocess.run(["node", str(WEB / "smoke.cjs"), f"http://127.0.0.1:{srv.server_address[1]}/"],
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, timeout=120, env={**os.environ, "METER_FILE": str(meter)})
     finally:
         srv.shutdown()
     assert r.returncode == 0, r.stderr
@@ -56,3 +58,10 @@ def test_screen_loads_and_shows_results_and_gaps(tmp_path):
     assert out["knownGaps"] >= 5 and out["assumptions"] >= 10
     assert out["chartLines"] >= 2 and out["tiles"] >= 3
     assert "Energy-Charts" in out["source"]
+    assert out["ownExample"][0].endswith("kWh") and len(out["ownExample"]) == 4
+    assert out["ownFile"][0] == "4,560 kWh"                              # the same total the Python job reports for this file
+    kg = float(out["ownFile"][1].replace(" kg", "").replace(",", ""))
+    from services.jobs.statement import buyer
+    expected = buyer(str(tmp_path / "out"), "Germany", str(meter))["report"]["hourly_location_kg"]
+    assert abs(kg - expected) <= 1                                       # browser and Python agree
+    assert "Line 2" in out["ownError"]

@@ -18,6 +18,7 @@ Users, in order (Vivek, 11 Dec 2026: both sides, buyer side first): electricity 
 - Marginal rates (reference algorithm) with an independent audit.
 - Consumer footprint under three rulebooks; plant, battery and load-shift impact functions.
 - Gap register, evidence log, one web page.
+- Great Britain from a second source (Elexon); buyer report and impact statement from meter files (`services/jobs/statement`); "try your own data" on the page (12 Dec 2026).
 - Live read API and MCP endpoint (`apps/api`) for carbon intensity and the cleaned grid data, with a daily rolling 30-day refresh (12 Dec 2026).
 
 ## Not in version 1

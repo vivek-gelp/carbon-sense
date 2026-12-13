@@ -98,12 +98,15 @@ C1 proportional mixing at each zone. C2 one-hour steps. C3 headline is direct co
 | Hydro operator | Reservoir water is storage, you treat it as generation | Valued at the window-mean marginal rate for now; listed as a gap |
 | Everyone | What do you not know? | Gap register built into every run |
 
-## 8. Test on real data (26 European zones, 1 to 30 November 2026, Energy-Charts)
+## 8. Test on real data (27 zones, 1 to 30 November 2026)
 
-- Conservation: worst hourly error 5.3e-16. Carbon in 54,359 kt = assigned 54,349 kt + storage change 10 kt.
-- System average 213 g/kWh generated. Germany produced at 374, consumed at 362 (range 305 to 416); France 36/41; Poland 628/607; Switzerland 30/61; Luxembourg 65/271; Estonia 670/333.
-- Marginal: 274 g/kWh (up), 273 (down), 179 same-hour. Audit: 160 ± 4 at 1 hour, 229 ± 10 at 6 hours, 285 ± 22 at 24 hours. The reference rate sits inside the 24-hour audit's range.
-- Gaps: 3.0% of supply is not reported by the source (Ireland 25%); Denmark and the UK could not be modelled; grades C 19, D 5, E 2, none A or B.
+Sources: Energy-Charts for 26 continental zones; Elexon for Great Britain (added 12 Dec 2026, which closed the "United Kingdom not modelled" gap).
+
+- Conservation: worst hourly error 6.0e-16. Carbon in 58,608 kt = assigned 58,598 kt + storage change 10 kt.
+- System average 211 g/kWh generated. Germany produced at 374, consumed at 362 (range 306 to 416); France 36/41; Poland 628/607; United Kingdom 194/183; Switzerland 30/61.
+- Marginal: 288 g/kWh (up), 193 same-hour. Audit: 172 ± 4 at 1 hour, 236 ± 11 at 6 hours, 312 ± 23 at 24 hours. The reference rate is 1.0 standard errors from the 24-hour audit.
+- Gaps: 2.7% of supply is not reported by the sources (Ireland 25%); Denmark could not be modelled; grades C 20 D 5 E 2, none A or B.
+- With 26 zones and one source (v1.0's first run) the figures were: average 213, marginal 274, audit 285 ± 22.
 
 ## 9. Limits to state whenever a number is quoted
 

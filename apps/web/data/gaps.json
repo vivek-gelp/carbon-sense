@@ -1,8 +1,8 @@
 {
  "method_version": "carbon-method/1.0.0",
  "summary": {
-  "zones_modelled": 26,
-  "zones_not_modelled": 2,
+  "zones_modelled": 27,
+  "zones_not_modelled": 1,
   "boundary_zones": [
    "Albania",
    "Bosnia-Herzegovina",
@@ -11,21 +11,21 @@
    "Moldova",
    "Montenegro",
    "North Macedonia",
+   "Northern Ireland",
    "Russia",
    "Serbia",
    "Turkey",
-   "Ukraine",
-   "United Kingdom"
+   "Ukraine"
   ],
   "grades": {
    "A": 0,
    "B": 0,
-   "C": 19,
+   "C": 20,
    "D": 5,
    "E": 2
   },
-  "unobserved_generation_share": 0.0298,
-  "conservation_residual": 5.283948515202568e-16
+  "unobserved_generation_share": 0.0271,
+  "conservation_residual": 5.99438921086737e-16
  },
  "zones": [
   {
@@ -41,7 +41,7 @@
    "intensity_g_per_kwh": 61,
    "low": 51,
    "high": 111,
-   "band_relative": 0.998,
+   "band_relative": 0.995,
    "confidence_grade": "E",
    "marginal_response_unobserved_share": 0.887,
    "marginal_response_storage_share": 0.023
@@ -53,13 +53,13 @@
    "hours_with_generation_data": 0.9972,
    "unobserved_share": 0.2529,
    "import_share": 0.1254,
-   "boundary_import_share": 0.1254,
+   "boundary_import_share": 0.0,
    "mean_consumption_mw": 4570.9,
    "tier": "B",
-   "intensity_g_per_kwh": 274,
-   "low": 163,
-   "high": 363,
-   "band_relative": 0.73,
+   "intensity_g_per_kwh": 275,
+   "low": 172,
+   "high": 355,
+   "band_relative": 0.664,
    "confidence_grade": "E",
    "marginal_response_unobserved_share": 0.632,
    "marginal_response_storage_share": 0.075
@@ -195,17 +195,17 @@
    "status": "modelled",
    "reason": null,
    "hours_with_generation_data": 1.0,
-   "unobserved_share": 0.0951,
+   "unobserved_share": 0.0946,
    "import_share": 0.0939,
-   "boundary_import_share": 0.0196,
+   "boundary_import_share": 0.0115,
    "mean_consumption_mw": 15723.7,
    "tier": "B",
-   "intensity_g_per_kwh": 372,
-   "low": 307,
-   "high": 426,
-   "band_relative": 0.319,
+   "intensity_g_per_kwh": 373,
+   "low": 308,
+   "high": 425,
+   "band_relative": 0.315,
    "confidence_grade": "C",
-   "marginal_response_unobserved_share": 0.054,
+   "marginal_response_unobserved_share": 0.053,
    "marginal_response_storage_share": 0.0
   },
   {
@@ -219,7 +219,7 @@
    "mean_consumption_mw": 59407.5,
    "tier": "B",
    "intensity_g_per_kwh": 362,
-   "low": 305,
+   "low": 306,
    "high": 416,
    "band_relative": 0.305,
    "confidence_grade": "C",
@@ -239,7 +239,7 @@
    "intensity_g_per_kwh": 271,
    "low": 230,
    "high": 311,
-   "band_relative": 0.301,
+   "band_relative": 0.299,
    "confidence_grade": "C",
    "marginal_response_unobserved_share": 0.013,
    "marginal_response_storage_share": 0.0
@@ -256,8 +256,8 @@
    "tier": "B",
    "intensity_g_per_kwh": 249,
    "low": 213,
-   "high": 287,
-   "band_relative": 0.297,
+   "high": 286,
+   "band_relative": 0.293,
    "confidence_grade": "C",
    "marginal_response_unobserved_share": 0.255,
    "marginal_response_storage_share": 0.147
@@ -299,24 +299,6 @@
    "marginal_response_storage_share": 0.201
   },
   {
-   "zone": "France",
-   "status": "modelled",
-   "reason": null,
-   "hours_with_generation_data": 1.0,
-   "unobserved_share": 0.004,
-   "import_share": 0.0359,
-   "boundary_import_share": 0.0066,
-   "mean_consumption_mw": 56255.9,
-   "tier": "B",
-   "intensity_g_per_kwh": 41,
-   "low": 36,
-   "high": 47,
-   "band_relative": 0.266,
-   "confidence_grade": "C",
-   "marginal_response_unobserved_share": 0.0,
-   "marginal_response_storage_share": 0.334
-  },
-  {
    "zone": "Austria",
    "status": "modelled",
    "reason": null,
@@ -335,40 +317,40 @@
    "marginal_response_storage_share": 0.49
   },
   {
-   "zone": "Norway",
-   "status": "modelled",
-   "reason": null,
-   "hours_with_generation_data": 1.0,
-   "unobserved_share": 0.002,
-   "import_share": 0.1006,
-   "boundary_import_share": 0.0114,
-   "mean_consumption_mw": 18761.6,
-   "tier": "B",
-   "intensity_g_per_kwh": 12,
-   "low": 10,
-   "high": 15,
-   "band_relative": 0.254,
-   "confidence_grade": "C",
-   "marginal_response_unobserved_share": 0.0,
-   "marginal_response_storage_share": 0.032
-  },
-  {
    "zone": "Belgium",
    "status": "modelled",
    "reason": null,
    "hours_with_generation_data": 1.0,
-   "unobserved_share": 0.0073,
-   "import_share": 0.2811,
-   "boundary_import_share": 0.0169,
-   "mean_consumption_mw": 10462.6,
+   "unobserved_share": 0.007,
+   "import_share": 0.2809,
+   "boundary_import_share": 0.0,
+   "mean_consumption_mw": 10468.7,
    "tier": "B",
    "intensity_g_per_kwh": 217,
-   "low": 189,
-   "high": 244,
-   "band_relative": 0.253,
+   "low": 191,
+   "high": 243,
+   "band_relative": 0.242,
    "confidence_grade": "C",
-   "marginal_response_unobserved_share": 0.019,
-   "marginal_response_storage_share": 0.301
+   "marginal_response_unobserved_share": 0.017,
+   "marginal_response_storage_share": 0.302
+  },
+  {
+   "zone": "France",
+   "status": "modelled",
+   "reason": null,
+   "hours_with_generation_data": 1.0,
+   "unobserved_share": 0.0036,
+   "import_share": 0.0359,
+   "boundary_import_share": 0.0,
+   "mean_consumption_mw": 56268.2,
+   "tier": "B",
+   "intensity_g_per_kwh": 41,
+   "low": 37,
+   "high": 47,
+   "band_relative": 0.241,
+   "confidence_grade": "C",
+   "marginal_response_unobserved_share": 0.0,
+   "marginal_response_storage_share": 0.334
   },
   {
    "zone": "Latvia",
@@ -443,6 +425,24 @@
    "marginal_response_storage_share": 0.0
   },
   {
+   "zone": "Norway",
+   "status": "modelled",
+   "reason": null,
+   "hours_with_generation_data": 1.0,
+   "unobserved_share": 0.0014,
+   "import_share": 0.1004,
+   "boundary_import_share": 0.0079,
+   "mean_consumption_mw": 18787.6,
+   "tier": "B",
+   "intensity_g_per_kwh": 12,
+   "low": 10,
+   "high": 14,
+   "band_relative": 0.219,
+   "confidence_grade": "C",
+   "marginal_response_unobserved_share": 0.0,
+   "marginal_response_storage_share": 0.033
+  },
+  {
    "zone": "Czech Republic",
    "status": "modelled",
    "reason": null,
@@ -459,6 +459,24 @@
    "confidence_grade": "C",
    "marginal_response_unobserved_share": 0.002,
    "marginal_response_storage_share": 0.285
+  },
+  {
+   "zone": "United Kingdom",
+   "status": "modelled",
+   "reason": null,
+   "hours_with_generation_data": 1.0,
+   "unobserved_share": 0.0001,
+   "import_share": 0.1167,
+   "boundary_import_share": 0.017,
+   "mean_consumption_mw": 33339.4,
+   "tier": "B",
+   "intensity_g_per_kwh": 183,
+   "low": 163,
+   "high": 202,
+   "band_relative": 0.213,
+   "confidence_grade": "C",
+   "marginal_response_unobserved_share": 0.001,
+   "marginal_response_storage_share": 0.072
   },
   {
    "zone": "Spain",
@@ -501,14 +519,6 @@
    "status": "boundary",
    "reason": "generation reported in 11% of hours",
    "hours_with_generation_data": 0.1111,
-   "tier": "D",
-   "confidence_grade": "not modelled"
-  },
-  {
-   "zone": "United Kingdom",
-   "status": "boundary",
-   "reason": "no load reported",
-   "hours_with_generation_data": 0.9625,
    "tier": "D",
    "confidence_grade": "not modelled"
   }
@@ -641,6 +651,12 @@
    "basis": "ASSUMED"
   },
   {
+   "name": "boundary intensity: Northern Ireland",
+   "value": 300.0,
+   "unit": "g/kWh",
+   "basis": "ASSUMED"
+  },
+  {
    "name": "boundary intensity: Russia",
    "value": 350.0,
    "unit": "g/kWh",
@@ -663,12 +679,6 @@
    "value": 300.0,
    "unit": "g/kWh",
    "basis": "ASSUMED"
-  },
-  {
-   "name": "boundary intensity: United Kingdom",
-   "value": 180.0,
-   "unit": "g/kWh",
-   "basis": "ASSUMED: gas and wind mix"
   }
  ],
  "conventions": {
@@ -723,6 +733,16 @@
    "gap": "Marginal response shares are learned from one window of history",
    "effect": "noisy for small zones",
    "closes_with": "longer history; operator-published marginal units"
+  },
+  {
+   "gap": "Great Britain is seen at transmission level only: rooftop solar and small wind appear as lower demand",
+   "effect": "United Kingdom intensity is per kWh of transmission demand, slightly above the true figure on sunny hours",
+   "closes_with": "the system operator's embedded solar and wind estimates"
+  },
+  {
+   "gap": "Northern Ireland is not modelled",
+   "effect": "flows between Great Britain, Ireland and Northern Ireland use an assumed intensity",
+   "closes_with": "SEMO / EirGrid all-island data"
   },
   {
    "gap": "Results are preliminary: source data can be revised",
