@@ -1,5 +1,5 @@
 {
- "method_version": "carbon-method/1.0.0",
+ "method_version": "carbon-method/1.1.0",
  "summary": {
   "zones_modelled": 27,
   "zones_not_modelled": 1,
@@ -694,6 +694,16 @@
   "C10": "Impact is never netted against footprint."
  },
  "known_gaps": [
+  {
+   "gap": "The marginal rate sits 7 to 10% below the observed 24-hour response in each of three months tested",
+   "effect": "impact statements are likely on the low side by that much",
+   "closes_with": "a method change to the learned shares for delayed response behind storage and reservoir hydro; see services/research/three_month_check"
+  },
+  {
+   "gap": "With/without runs take headroom from each plant group's observed range in the window, not from capacities and outages",
+   "effect": "a group that did not move in the window looks immovable; the share placed beyond known headroom is reported",
+   "closes_with": "unit capacities and availability (ENTSO-E outages, operator data)"
+  },
   {
    "gap": "Emission factors are fuel defaults, not plant-specific",
    "effect": "every zone; band of +/-10% applied",

@@ -23,6 +23,7 @@ python scripts/check_readmes.py
 python scripts/check_imports.py
 python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --served data/served/2026-11 --with-elexon --fetch
 python -m services.jobs.statement buyer --window out/2026-11 --zone Germany --meter services/jobs/statement/samples/synthetic_factory_meter_15min.csv
+python -m services.jobs.large_action --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --with-elexon --zone Germany --generation plant.csv
 python -m http.server -d apps/web 8000
 CARBON_SENSE_API_TOKENS=dev python -m apps.api 8010      # live API and MCP, reads data/served
 ```

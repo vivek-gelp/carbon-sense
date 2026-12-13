@@ -16,7 +16,7 @@ JSON on screen and optionally to `--out`: the numbers, plus zone, window, state,
 `features/footprint`, `features/impact`, `shared/method`, and a window built by `services/jobs/build_month`.
 
 ## How it fails
-Stops with the line number on an unreadable row, when no reading falls inside the window, when the zone is not modelled, on negative values, and when a plant or battery is above 1% of the zone's demand in any hour (needs a with/without run, not built). Hours without a reading are left out and counted in the output, never treated as zero consumption. The residual mix is not applied yet: unmatched hours use the grid intensity.
+Stops with the line number on an unreadable row, when no reading falls inside the window, when the zone is not modelled, on negative values, and when a plant or battery is above 1% of the zone's demand in any hour (use the with/without run, `services/jobs/large_action`). Hours without a reading are left out and counted in the output, never treated as zero consumption. The residual mix is not applied yet: unmatched hours use the grid intensity.
 
 ## Data freshness
 As fresh as the window used; the output repeats its state (preliminary) and build fingerprint.

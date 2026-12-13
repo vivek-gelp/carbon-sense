@@ -1,4 +1,4 @@
-"""Carbon Sense method constants and the shared grid data model (carbon-method/1.0.0).
+"""Carbon Sense method constants and the shared grid data model (carbon-method/1.1.0).
 
 Everything a result depends on that is a choice, not a measurement, lives here or in
 data/registry, so the gap register can publish it. Change a value -> bump METHOD_VERSION.
@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-METHOD_VERSION = "carbon-method/1.0.0"
+METHOD_VERSION = "carbon-method/1.1.0"
 
 # Fuel carbon content (kg CO2 per GJ of fuel, IPCC 2006 Guidelines vol. 2 table 2.2 defaults)
 # and an ASSUMED fleet net electrical efficiency. Direct factor = 3.6 * EF / efficiency (g/kWh).

@@ -19,6 +19,9 @@ source websites            data/sources/energy_charts   Europe: generation by fu
                                    |
                                    v
                            services/jobs/build_month   wires it together for one window; writes built files
+                           services/jobs/statement     buyer report and impact statement from hourly meter files
+                           services/jobs/large_action  with/without run for plants and loads above 1% of zone demand
+                           services/research/three_month_check   study: same method on three months
                                    |
               +--------------------+--------------------+
               v                                         v

@@ -13,7 +13,7 @@ class LargeActionError(ValueError):
 
 def check_small(action_mw: np.ndarray, zone_consumption_mw: np.ndarray) -> None:
     if np.any(np.abs(action_mw) > LARGE_ACTION_SHARE * zone_consumption_mw):
-        raise LargeActionError("action exceeds 1% of zone demand in at least one hour; run the grid with and without it")
+        raise LargeActionError("action exceeds 1% of zone demand in at least one hour; use the with/without run (services/jobs/large_action)")
 
 
 def plant_saving(generation_kwh: np.ndarray, mer_up: np.ndarray, own_emissions_g: np.ndarray | float = 0.0) -> dict:
@@ -63,3 +63,8 @@ def impact_statement(mer_up: np.ndarray, zone_consumption_mw: np.ndarray, averag
     if len(out) == 1:
         raise ValueError("give generation, or charge and discharge")
     return out
+
+
+def needs_with_without_run(action_mw: np.ndarray, zone_consumption_mw: np.ndarray) -> bool:
+    """True when the action is above 1% of zone demand in any hour (C8): use the with/without run."""
+    return bool(np.any(np.abs(np.nan_to_num(action_mw)) > LARGE_ACTION_SHARE * zone_consumption_mw))

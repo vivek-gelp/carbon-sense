@@ -9,3 +9,5 @@ This is the pattern for every further region: a new folder in `data/sources/`, m
 **Jobs are folders.** `services/jobs/<job>/` with its own README (`build_month`, `statement`); one-off studies go in `services/research/<name>/`.
 
 **Hosting** (Vivek, 12 Dec: "host it on vercel"). One Vercel project serves the static page and the API function from the `served-data` branch. The API stays token-only until source terms are confirmed.
+
+Added 13 Dec 2026 (review): the `served-data` branch is force-pushed every day, so its git history is not an archive. The record of what was published is the evidence log, which the job carries forward on every run. Elexon's single `WIND` figure covers onshore and offshore wind; it is labelled `Wind offshore` in grid-data/v1 (no carbon effect) and the contract says so.

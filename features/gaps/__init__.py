@@ -12,6 +12,12 @@ ENABLED = True
 GRADES = ((0.10, "A"), (0.20, "B"), (0.35, "C"), (0.60, "D"))
 
 KNOWN_GAPS = [
+    {"gap": "The marginal rate sits 7 to 10% below the observed 24-hour response in each of three months tested",
+     "effect": "impact statements are likely on the low side by that much",
+     "closes_with": "a method change to the learned shares for delayed response behind storage and reservoir hydro; see services/research/three_month_check"},
+    {"gap": "With/without runs take headroom from each plant group's observed range in the window, not from capacities and outages",
+     "effect": "a group that did not move in the window looks immovable; the share placed beyond known headroom is reported",
+     "closes_with": "unit capacities and availability (ENTSO-E outages, operator data)"},
     {"gap": "Emission factors are fuel defaults, not plant-specific", "effect": "every zone; band of +/-10% applied",
      "closes_with": "unit-level measured emissions (EU ETS, US CEMS, India CEA station data) or operator-supplied data"},
     {"gap": "Part-load efficiency and start-up fuel are not modelled", "effect": "understates emissions of plants cycling for wind and solar",

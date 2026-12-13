@@ -71,3 +71,23 @@ def test_chunks_cover_the_window_in_ranges_the_api_accepts():
     assert c[0][0] == "2026-10-31" and c[-1][1] == "2026-12-02"
     assert all(a <= b for a, b in c) and len(c) == 5
     assert url_for("fuelhh", "2026-11-01", "2026-11-07").endswith("datasets/FUELHH?settlementDateFrom=2026-11-01&settlementDateTo=2026-11-07&format=json")
+
+
+def test_clock_change_day_is_fetched_whole_and_parsed_by_utc_time(tmp_path):
+    """25 Oct 2026: UK clocks go back, the settlement day has 50 half hours and starts at 23:00 UTC the day before."""
+    c = chunks("2026-10-25T00:00Z", "2026-10-26T00:00Z")
+    assert c[0][0] <= "2026-10-24" and c[-1][1] >= "2026-10-26"       # the margin covers both local days
+    import datetime as dt
+    t = dt.datetime(2026, 10, 24, 23, 0, tzinfo=dt.UTC)
+    fuel, demand = [], []
+    for period in range(1, 51):                                        # 50 periods, 25 hours
+        s = t.strftime("%Y-%m-%dT%H:%M:%SZ")
+        fuel.append({"startTime": s, "settlementDate": "2026-10-25", "settlementPeriod": period, "fuelType": "CCGT", "generation": 1000 + period})
+        demand.append({"startTime": s, "settlementDate": "2026-10-25", "settlementPeriod": period, "initialDemandOutturn": 2000})
+        t += dt.timedelta(minutes=30)
+    (tmp_path / "elexon_fuelhh_2026-10-24.json").write_text(json.dumps({"data": fuel}))
+    (tmp_path / "elexon_demand_2026-10-24.json").write_text(json.dumps({"data": demand}))
+    g = parse(tmp_path, "2026-10-24T23:00Z", 25)
+    gas = g.gen[0, g.fuels.index("Fossil gas")]
+    assert not np.isnan(gas).any() and gas[0] == pytest.approx(1001.5) and gas[24] == pytest.approx(1049.5)
+    assert np.all(g.load[0] == 2000)

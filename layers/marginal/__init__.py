@@ -171,3 +171,90 @@ def pooled_audit(bal: Balance, E: np.ndarray, horizons=(1, 6, 24)) -> list[dict]
                 row["induced_g_per_kwh_load"] = round(float(b[1]), 3)
         rows.append(row)
     return rows
+
+
+def _headroom(bal: Balance, direction: str) -> tuple[np.ndarray, np.ndarray]:
+    """MW each fuel group (Z, K, T) and each border (Z, Z, T) can still move this way; zero exactly where
+    `_available` says the component cannot respond."""
+    g = bal.gen
+    gmax = np.quantile(g, 0.995, axis=2)[:, :, None]
+    gmin = np.quantile(g, 0.005, axis=2)[:, :, None]
+    span = np.maximum(gmax - gmin, 1e-9)
+    slow = np.array([k in SLOW_FUELS for k in bal.fuels])[None, :, None]
+    net = bal.imports - np.transpose(bal.imports, (1, 0, 2))
+    hi, lo = np.quantile(net, 0.995, axis=2)[:, :, None], np.quantile(net, 0.005, axis=2)[:, :, None]
+    bspan = np.maximum(hi - lo, 1e-9)
+    if direction == "up":
+        fuel = np.where(~slow | (g > 0.05 * gmax), gmax - 0.02 * span - g, 0.0)
+        border = hi - 0.02 * bspan - net
+    else:
+        fuel = g - gmin - 0.02 * span
+        border = net - lo - 0.02 * bspan
+    return np.clip(fuel, 0, None), np.clip(border, 0, None)
+
+
+def large_action(bal: Balance, tr: Trace, marg: Marginal, fuel_factor: np.ndarray, f_unobserved: np.ndarray,
+                 boundary_intensity: np.ndarray, zone: str, delta_mw: np.ndarray, max_rounds: int = 200) -> dict:
+    """C8, the with/without run. `delta_mw[t]` is the change in what `zone` needs from the grid in hour t
+    (+ a plant taken away or load added, - load removed). The change is met step by step by the components
+    that respond in that zone, each only up to its remaining headroom; what a component cannot take passes to
+    the others, and the part met by imports becomes extra need in the neighbour. For a small action nothing
+    hits a limit and the answer equals rate x quantity (exactly upward; within about 3% downward, because
+    stored energy is valued with the upward run's carbon value).
+
+    Returns kg CO2 per hour (signed like delta), totals, and how much of the action ran into limits."""
+    Z, K, T = bal.gen.shape
+    z0 = bal.zones.index(zone)
+    delta = np.nan_to_num(np.asarray(delta_mw, dtype=float))
+    sh = marg.shares
+    res_i = bal.fuels.index(RESERVOIR) if RESERVOIR in bal.fuels else None
+    w = bal.consumption
+    hv = (marg.up * w).sum(axis=1) / w.sum(axis=1)                      # value of reservoir water (C6)
+    lam_next = np.concatenate([marg.storage_value[:, 1:], hv[:, None]], axis=1)
+    factor = np.broadcast_to(fuel_factor, (Z, K)).copy()
+    if res_i is not None:
+        factor[:, res_i] = hv
+    caps = {d: _headroom(bal, d) for d in ("up", "down")}
+    kg, limited, unplaced = np.zeros(T), np.zeros(T), np.zeros(T)
+    for t in np.flatnonzero(np.abs(delta) > 1e-9):
+        d = "up" if delta[t] > 0 else "down"
+        cap_f, cap_b = caps[d][0][:, :, t].copy(), caps[d][1][:, :, t].copy()
+        sto_ok = ((tr.stock_energy[:, t] > 0) | (bal.charge[:, t] > 0)) if d == "up" else np.ones(Z, dtype=bool)
+        pending = np.zeros(Z)
+        pending[z0] = abs(delta[t])
+        grams = 0.0
+        for _ in range(max_rounds):
+            active = np.flatnonzero(pending > 1e-6)
+            if active.size == 0:
+                break
+            nxt = np.zeros(Z)
+            for z in active:
+                need = pending[z]
+                wf = sh.fuel[z] * (cap_f[z] > 1e-9)
+                wb = sh.imports[z] * (cap_b[z] > 1e-9)
+                ws = sh.storage[z] * sto_ok[z]
+                wu, we = sh.unobserved[z], sh.ext[z]
+                tot = wf.sum() + wb.sum() + ws + wu + we.sum()
+                if tot < 1e-6:                                           # nothing with headroom: learned shares, flagged
+                    wf, wb, ws = sh.fuel[z], sh.imports[z], sh.storage[z]
+                    tot = wf.sum() + wb.sum() + ws + wu + we.sum()
+                    cap_f[z], cap_b[z] = np.inf, np.inf
+                    unplaced[t] += need
+                af, ab = np.minimum(need * wf / tot, cap_f[z]), np.minimum(need * wb / tot, cap_b[z])
+                a_s, au, ae = need * ws / tot, need * wu / tot, need * we / tot
+                cap_f[z] -= af
+                cap_b[z] -= ab
+                placed = af.sum() + ab.sum() + a_s + au + ae.sum()
+                limited[t] += need - placed
+                nxt[z] += need - placed                                  # what hit a limit is offered again to the rest
+                nxt += ab                                                # more import = more need in the neighbour
+                grams += af @ factor[z] + a_s * lam_next[z, t] + au * f_unobserved[z, t] + ae @ boundary_intensity
+            pending = nxt
+        grams += pending.sum() * marg.up[z0, t]                          # numerical remainder, at the local rate
+        kg[t] = np.sign(delta[t]) * grams                               # MW x g/kWh = kg per hour
+    energy = float(np.abs(delta).sum())
+    rate_times_quantity = float((delta * np.where(delta > 0, marg.up[z0], marg.down[z0])).sum())
+    return {"kg_per_hour": kg, "kg": float(kg.sum()), "rate_times_quantity_kg": rate_times_quantity,
+            "g_per_kwh": float(np.abs(kg).sum() / energy) if energy else 0.0,
+            "share_redirected_by_limits": float(limited.sum() / energy) if energy else 0.0,
+            "share_beyond_known_headroom": float(unplaced.sum() / energy) if energy else 0.0}
