@@ -59,8 +59,11 @@ def run(raw: str, start: str, hours: int, zone: str, generation_kwh: np.ndarray 
         "difference_from_rate_method": (abs(r["kg"]) - abs(r["rate_times_quantity_kg"])) / abs(r["rate_times_quantity_kg"]) if r["rate_times_quantity_kg"] else 0.0,
         "share_redirected_by_limits": r["share_redirected_by_limits"],
         "share_beyond_known_headroom": r["share_beyond_known_headroom"],
-        "note": "Headroom comes from each plant group's and border's observed range in this window, not from plant data. "
-                "The share beyond known headroom was placed by learned shares without a limit and is the least certain part.",
+        "share_on_uncapped_components": r["share_on_uncapped_components"],
+        "note": "Headroom comes from each plant group's, border's and storage's observed range in this window, not from plant data. "
+                "The share beyond known headroom was placed by learned shares without a limit and is the least certain part. "
+                "Unreported generation and flows from outside the model have no observed range and are not capped; "
+                "share_on_uncapped_components says how much of the action was placed on them.",
     }
 
 

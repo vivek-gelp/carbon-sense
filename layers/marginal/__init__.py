@@ -173,9 +173,10 @@ def pooled_audit(bal: Balance, E: np.ndarray, horizons=(1, 6, 24)) -> list[dict]
     return rows
 
 
-def _headroom(bal: Balance, direction: str) -> tuple[np.ndarray, np.ndarray]:
-    """MW each fuel group (Z, K, T) and each border (Z, Z, T) can still move this way; zero exactly where
-    `_available` says the component cannot respond."""
+def _headroom(bal: Balance, direction: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """MW each fuel group (Z, K, T), each border (Z, Z, T) and each zone's storage (Z, T) can still move this
+    way. Fuel and border headroom is zero exactly where `_available` says the component cannot respond.
+    Storage is capped at the largest net discharge (upward) or net charge (downward) seen in the window."""
     g = bal.gen
     gmax = np.quantile(g, 0.995, axis=2)[:, :, None]
     gmin = np.quantile(g, 0.005, axis=2)[:, :, None]
@@ -190,17 +191,22 @@ def _headroom(bal: Balance, direction: str) -> tuple[np.ndarray, np.ndarray]:
     else:
         fuel = g - gmin - 0.02 * span
         border = net - lo - 0.02 * bspan
-    return np.clip(fuel, 0, None), np.clip(border, 0, None)
+    sto = np.nan_to_num(bal.discharge) - np.nan_to_num(bal.charge)
+    storage = sto.max(axis=1)[:, None] - sto if direction == "up" else sto - sto.min(axis=1)[:, None]
+    return np.clip(fuel, 0, None), np.clip(border, 0, None), np.clip(storage, 0, None)
 
 
 def large_action(bal: Balance, tr: Trace, marg: Marginal, fuel_factor: np.ndarray, f_unobserved: np.ndarray,
                  boundary_intensity: np.ndarray, zone: str, delta_mw: np.ndarray, max_rounds: int = 200) -> dict:
     """C8, the with/without run. `delta_mw[t]` is the change in what `zone` needs from the grid in hour t
     (+ a plant taken away or load added, - load removed). The change is met step by step by the components
-    that respond in that zone, each only up to its remaining headroom; what a component cannot take passes to
-    the others, and the part met by imports becomes extra need in the neighbour. For a small action nothing
-    hits a limit and the answer equals rate x quantity (exactly upward; within about 3% downward, because
-    stored energy is valued with the upward run's carbon value).
+    that respond in that zone. Plant groups, borders and storage take their share only up to their remaining
+    headroom; what they cannot take passes to the others, and the part met by imports becomes extra need in
+    the neighbour. Unreported generation and flows from outside the model have no observed range, so they are
+    NOT capped: the share of the action placed on them is returned as `share_on_uncapped_components`.
+    For a small action nothing hits a limit and the answer equals rate x quantity (exactly upward, except in
+    the one hour where storage is at its window maximum; within about 3% downward, because stored energy is
+    valued with the upward run's carbon value).
 
     Returns kg CO2 per hour (signed like delta), totals, and how much of the action ran into limits."""
     Z, K, T = bal.gen.shape
@@ -215,10 +221,10 @@ def large_action(bal: Balance, tr: Trace, marg: Marginal, fuel_factor: np.ndarra
     if res_i is not None:
         factor[:, res_i] = hv
     caps = {d: _headroom(bal, d) for d in ("up", "down")}
-    kg, limited, unplaced = np.zeros(T), np.zeros(T), np.zeros(T)
+    kg, limited, unplaced, uncapped = np.zeros(T), np.zeros(T), np.zeros(T), np.zeros(T)
     for t in np.flatnonzero(np.abs(delta) > 1e-9):
         d = "up" if delta[t] > 0 else "down"
-        cap_f, cap_b = caps[d][0][:, :, t].copy(), caps[d][1][:, :, t].copy()
+        cap_f, cap_b, cap_s = caps[d][0][:, :, t].copy(), caps[d][1][:, :, t].copy(), caps[d][2][:, t].copy()
         sto_ok = ((tr.stock_energy[:, t] > 0) | (bal.charge[:, t] > 0)) if d == "up" else np.ones(Z, dtype=bool)
         pending = np.zeros(Z)
         pending[z0] = abs(delta[t])
@@ -232,18 +238,20 @@ def large_action(bal: Balance, tr: Trace, marg: Marginal, fuel_factor: np.ndarra
                 need = pending[z]
                 wf = sh.fuel[z] * (cap_f[z] > 1e-9)
                 wb = sh.imports[z] * (cap_b[z] > 1e-9)
-                ws = sh.storage[z] * sto_ok[z]
+                ws = sh.storage[z] * sto_ok[z] * (cap_s[z] > 1e-9)
                 wu, we = sh.unobserved[z], sh.ext[z]
                 tot = wf.sum() + wb.sum() + ws + wu + we.sum()
                 if tot < 1e-6:                                           # nothing with headroom: learned shares, flagged
                     wf, wb, ws = sh.fuel[z], sh.imports[z], sh.storage[z]
                     tot = wf.sum() + wb.sum() + ws + wu + we.sum()
-                    cap_f[z], cap_b[z] = np.inf, np.inf
+                    cap_f[z], cap_b[z], cap_s[z] = np.inf, np.inf, np.inf
                     unplaced[t] += need
                 af, ab = np.minimum(need * wf / tot, cap_f[z]), np.minimum(need * wb / tot, cap_b[z])
-                a_s, au, ae = need * ws / tot, need * wu / tot, need * we / tot
+                a_s, au, ae = min(need * ws / tot, cap_s[z]), need * wu / tot, need * we / tot
                 cap_f[z] -= af
                 cap_b[z] -= ab
+                cap_s[z] -= a_s
+                uncapped[t] += au + ae.sum()
                 placed = af.sum() + ab.sum() + a_s + au + ae.sum()
                 limited[t] += need - placed
                 nxt[z] += need - placed                                  # what hit a limit is offered again to the rest
@@ -257,4 +265,5 @@ def large_action(bal: Balance, tr: Trace, marg: Marginal, fuel_factor: np.ndarra
     return {"kg_per_hour": kg, "kg": float(kg.sum()), "rate_times_quantity_kg": rate_times_quantity,
             "g_per_kwh": float(np.abs(kg).sum() / energy) if energy else 0.0,
             "share_redirected_by_limits": float(limited.sum() / energy) if energy else 0.0,
-            "share_beyond_known_headroom": float(unplaced.sum() / energy) if energy else 0.0}
+            "share_beyond_known_headroom": float(unplaced.sum() / energy) if energy else 0.0,
+            "share_on_uncapped_components": float(uncapped.sum() / energy) if energy else 0.0}

@@ -139,3 +139,36 @@ def test_large_action_by_hand_gas_fills_up_then_coal():
     big = large_action(b, tr, m, factors(b.fuels), fu, np.zeros(0), "A", d)
     assert big["share_redirected_by_limits"] > 0.5                 # gas headroom at hour 0 is under 5 MW of the 20
     assert big["share_beyond_known_headroom"] > 0                  # coal never moved in history: flagged, not hidden
+
+
+def test_large_action_storage_is_capped_and_uncapped_parts_are_reported():
+    """Austria's response is mostly storage. A huge action must not put more on storage than storage ever delivered,
+    and whatever lands on components without a cap is reported, not hidden."""
+    from layers.marginal import _headroom
+    run_action, b, m = setup_real()
+    ch = b.zones.index("Austria")
+    up, down = _headroom(b, "up")[2], _headroom(b, "down")[2]
+    sto = np.nan_to_num(b.discharge) - np.nan_to_num(b.charge)
+    assert up.shape == sto.shape and (up >= 0).all() and (down >= 0).all()
+    assert np.allclose(up[ch], sto[ch].max() - sto[ch]) and np.allclose(down[ch], sto[ch] - sto[ch].min())
+    assert m.shares.storage[ch] > 0.3                               # storage is most of the Austrian response
+    small, big = run_action("Austria", np.full(48, 1.0)), run_action("Austria", np.full(48, 8_000.0))
+    assert big["share_redirected_by_limits"] > small["share_redirected_by_limits"] + 0.2
+    assert big["share_beyond_known_headroom"] > 0.1                 # 8,000 MW is beyond anything Austria showed: flagged
+    assert 0 < small["share_on_uncapped_components"] < big["share_on_uncapped_components"] < 1
+    assert small["kg"] == pytest.approx(m.up[ch].sum(), rel=0.03)   # equal to the rate except the hour storage is at its maximum
+    assert np.isfinite(big["kg"]) and big["kg"] > 0
+
+
+def test_large_action_storage_cap_by_hand():
+    """One zone: load met by flat coal plus storage that discharges 0..10 MW. Storage learned share is 1, its
+    largest discharge is 10 MW. At an hour where it gives 4 MW, a 20 MW action can put only 6 MW on storage."""
+    from conftest import make_state
+    from layers.marginal import _headroom
+    T = 100
+    dis = np.tile([0.0, 4.0, 10.0, 6.0], T // 4)
+    s = make_state(["A"], ["Fossil hard coal"], gen=[[np.full(T, 50.0)]], load=[50.0 + dis], flows={})
+    s.discharge[0] = dis
+    b = build(s)
+    cap = _headroom(b, "up")[2]
+    assert cap[0, 1] == pytest.approx(6.0) and cap[0, 2] == pytest.approx(0.0)
