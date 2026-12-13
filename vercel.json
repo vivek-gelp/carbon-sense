@@ -3,7 +3,8 @@
     { "source": "/v1/:path*", "destination": "/api/index?__path=/v1/:path*" },
     { "source": "/mcp", "destination": "/api/index?__path=/mcp" },
     { "source": "/", "destination": "/apps/web/index.html" },
-    { "source": "/:file(style\\.css|app\\.js)", "destination": "/apps/web/:file" },
+    { "source": "/:file(tokens\\.css|style\\.css|app\\.js)", "destination": "/apps/web/:file" },
+    { "source": "/fonts/:file", "destination": "/apps/web/fonts/:file" },
     { "source": "/data/:file", "destination": "/apps/web/data/:file" }
   ],
   "functions": { "api/index.py": { "includeFiles": "data/served/**" } }

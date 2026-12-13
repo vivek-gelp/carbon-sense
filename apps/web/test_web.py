@@ -24,7 +24,7 @@ def _playwright_available():
 
 def test_page_references_only_files_that_exist():
     html = (WEB / "index.html").read_text()
-    for name in ("style.css", "app.js"):
+    for name in ("tokens.css", "style.css", "app.js"):
         assert name in html and (WEB / name).exists()
     js = (WEB / "app.js").read_text()
     assert "data/carbon.json" in js and "data/gaps.json" in js
@@ -37,8 +37,9 @@ def test_page_references_only_files_that_exist():
 def test_screen_loads_and_shows_results_and_gaps(tmp_path):
     site = tmp_path / "site"
     site.mkdir()
-    for name in ("index.html", "style.css", "app.js"):
+    for name in ("index.html", "tokens.css", "style.css", "app.js"):
         shutil.copy(WEB / name, site / name)
+    shutil.copytree(WEB / "fonts", site / "fonts")
     main(["--raw", str(SAMPLES), "--start", "2026-11-01T00:00Z", "--hours", "48", "--countries", "de,fr,ch,at",
           "--now", "2026-12-11T00:00:00Z", "--out", str(tmp_path / "out"), "--web", str(site / "data")])
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
