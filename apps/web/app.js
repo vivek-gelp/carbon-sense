@@ -20,7 +20,7 @@ function table(node, cols, rows, onRow, selected) {
   const tb = el('tbody');
   rows.forEach((r) => {
     const row = el('tr'); if (selected && selected(r)) row.className = 'sel';
-    cols.forEach((c) => { const v = c.get ? c.get(r) : r[c.key]; row.append(el('td', v === null || v === undefined ? '–' : String(v), c.num ? 'n' : '')); });
+    cols.forEach((c) => { const v = c.get ? c.get(r) : r[c.key]; const td = el('td', v === null || v === undefined ? '–' : String(v), c.num ? 'n' : ''); td.dataset.label = c.label; row.append(td); });
     if (onRow) { row.style.cursor = 'pointer'; row.addEventListener('click', () => onRow(r)); }
     tb.append(row);
   });
@@ -34,17 +34,18 @@ function drawChart() {
   $('from').max = maxFrom;
   const fromDay = Math.min(Math.max(1, +$('from').value || 1), maxFrom);
   const a = days >= 30 ? 0 : (fromDay - 1) * 24, b = days >= 30 ? total : Math.min(total, a + days * 24), n = b - a;
-  const W = 1000, H = 340, m = { l: 48, r: 150, t: 12, b: 46 };
+  const boxW = Math.round($('chart').clientWidth) || 1000, narrow = boxW < 620;
+  const W = Math.max(300, boxW), H = narrow ? 260 : 340, m = { l: 44, r: narrow ? 10 : 150, t: 12, b: 46 };
   const ser = [h.consumption, h.marginal_up, h.high].map((s) => s.slice(a, b));
   const ymax = Math.max(50, Math.ceil(Math.max(...ser.flat()) / 100) * 100);
   const x = (i) => m.l + (i / (n - 1)) * (W - m.l - m.r), y = (v) => H - m.b - (v / ymax) * (H - m.t - m.b);
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Hourly carbon intensity for ${zone}, grams of CO2 per kWh. The zone table below holds the numbers.` });
   for (let v = 0; v <= ymax; v += ymax / 4) {
     s.append(svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--grid)', 'stroke-width': 1 }));
     const t = svg('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = Math.round(v); s.append(t);
   }
   const unit = svg('text', { x: m.l, y: H - 4 }); unit.textContent = 'g CO2 per kWh · time in UTC'; s.append(unit);
-  const step = n > 24 * 10 ? 24 * 5 : 24;
+  const dayStep = Math.max(1, Math.ceil((n / 24) / Math.max(2, Math.floor((W - m.l - m.r) / 64)))), step = 24 * dayStep;
   for (let i = 0; i < n; i += step) {
     const d = new Date((D.first_hour_unix + (a + i) * 3600) * 1000);
     const t = svg('text', { x: x(i), y: H - m.b + 16, 'text-anchor': 'start' }); t.textContent = d.toISOString().slice(5, 10); s.append(t);
@@ -56,7 +57,7 @@ function drawChart() {
   s.append(line(mu, 'var(--series-2)'), line(c, 'var(--series-1)'));
   let y1 = y(c[n - 1]), y2 = y(mu[n - 1]);
   if (Math.abs(y1 - y2) < 16) { const mid = (y1 + y2) / 2; if (y1 <= y2) { y1 = mid - 8; y2 = mid + 8; } else { y1 = mid + 8; y2 = mid - 8; } }
-  [['Consumed here', y1], ['One extra kWh', y2]].forEach(([txt, yy]) => { const t = svg('text', { x: W - m.r + 8, y: yy + 4, class: 'lab' }); t.textContent = txt; s.append(t); });
+  if (!narrow) [['Consumed here', y1], ['One extra kWh', y2]].forEach(([txt, yy]) => { const t = svg('text', { x: W - m.r + 8, y: yy + 4, class: 'lab' }); t.textContent = txt; s.append(t); });
   const hair = svg('line', { y1: m.t, y2: H - m.b, stroke: 'var(--text-secondary)', 'stroke-width': 1, visibility: 'hidden' });
   s.append(hair);
   const box = $('chart'); box.replaceChildren(s);
@@ -202,6 +203,7 @@ async function main() {
   D.zones.map((z) => z.zone).sort().forEach((z) => $('zone').append(el('option', z)));
   $('zone').value = D.zones.some((z) => z.zone === 'Germany') ? 'Germany' : D.zones[0].zone;
   ['zone', 'days', 'from'].forEach((id) => $(id).addEventListener('change', drawChart));
+  let lastW = 0, timer; window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { const w = $('chart').clientWidth; if (w !== lastW) { lastW = w; drawChart(); } }, 150); });
   drawChart(); drawGaps(); wireOwn();
   const last = log.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).pop();
   const a = D.audit.find((r) => r.horizon_hours === 24);
