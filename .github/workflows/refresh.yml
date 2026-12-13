@@ -1,6 +1,7 @@
 name: refresh
-# Daily: fetch the last 30 full days from the source, rebuild, and publish the served window on the
-# `served-data` branch (main is never written by this job). Also runnable by hand.
+# Daily: fetch the last 30 full days from the sources, rebuild, and publish the built files (API window and
+# the page's data) on the `served-data` branch, which is the branch that is hosted. main is never written.
+# The evidence log continues from the last published build. Also runnable by hand.
 on:
   schedule:
     - cron: "40 5 * * *"
@@ -20,16 +21,22 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
+      - name: Carry the evidence log forward from the last published build
+        run: |
+          if git fetch --depth=1 origin served-data 2>/dev/null; then
+            git show FETCH_HEAD:apps/web/data/evidence_log.jsonl > "$RUNNER_TEMP/log.jsonl" 2>/dev/null \
+              && grep -q . "$RUNNER_TEMP/log.jsonl" && cp "$RUNNER_TEMP/log.jsonl" apps/web/data/evidence_log.jsonl || true
+          fi
       - name: Build the rolling 30-day window
         run: |
           START=$(date -u -d "today 00:00 -31 days" +%Y-%m-%dT%H:%MZ)
-          python -m services.jobs.build_month --fetch --raw "$RUNNER_TEMP/raw" --start "$START" --hours 720 \
-            --out "$RUNNER_TEMP/out" --served data/served/latest
+          python -m services.jobs.build_month --fetch --with-elexon --raw "$RUNNER_TEMP/raw" --start "$START" --hours 720 \
+            --out "$RUNNER_TEMP/out" --served data/served/latest --web apps/web/data
       - name: Publish on the served-data branch
         run: |
           git config user.name "carbon-sense refresh"
           git config user.email "noreply@github.com"
           git checkout -B served-data
-          git add data/served/latest
+          git add -f data/served/latest apps/web/data
           git commit -m "Served window built $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
           git push --force origin served-data

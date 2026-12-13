@@ -116,6 +116,79 @@ function drawGaps() {
   Object.entries(G.conventions).forEach(([k, v]) => $('conventions').append(el('li', `${k}: ${v}`)));
 }
 
+// ---- Try your own data: everything below runs in the browser; the file never leaves it ----
+function parseMeter(text) {
+  const n = D.meta.hours, sums = new Array(n).fill(0), seen = new Array(n).fill(false);
+  let rows = 0, inside = 0;
+  text.split(/\r?\n/).slice(1).forEach((line, i) => {
+    if (!line.trim()) return;
+    const [ts, val] = line.split(/[,;\t]/);
+    let iso = (ts || '').trim().replace(' ', 'T');
+    if (!/(Z|[+-]\d\d:?\d\d)$/.test(iso)) iso += 'Z';
+    const t = Date.parse(iso), v = Number(val);
+    if (Number.isNaN(t) || !Number.isFinite(v) || (val || '').trim() === '') throw new Error(`Line ${i + 2} cannot be read: "${line.slice(0, 40)}"`);
+    if (v < 0) throw new Error(`Line ${i + 2} is negative. Report use and export in separate files.`);
+    rows += 1;
+    const h = Math.floor((t / 1000 - D.first_hour_unix) / 3600);
+    if (h >= 0 && h < n) { sums[h] += v; seen[h] = true; inside += 1; }
+  });
+  if (!rows) throw new Error('The file has no data rows. Expected a header line, then time,kWh.');
+  if (!inside) throw new Error(`No reading falls inside the period shown (${D.meta.window_start.slice(0, 10)} onwards).`);
+  return { sums, seen };
+}
+
+function ownResult(zone, mode, sums, seen) {
+  const h = D.hourly[zone];
+  let kwh = 0, hours = 0, loc = 0, lo = 0, hi = 0, avgSum = 0, marg = 0;
+  for (let i = 0; i < sums.length; i++) {
+    if (!seen[i]) continue;
+    hours += 1; kwh += sums[i]; avgSum += h.consumption[i];
+    loc += sums[i] * h.consumption[i]; lo += sums[i] * h.low[i]; hi += sums[i] * h.high[i]; marg += sums[i] * h.marginal_up[i];
+  }
+  const avg = avgSum / hours;
+  return { mode, zone, kwh, hours, kg: loc / 1000, lowKg: lo / 1000, highKg: hi / 1000, avgFactor: avg, avgKg: kwh * avg / 1000, margKg: marg / 1000 };
+}
+
+function showOwn(r) {
+  const t = $('owntiles'); t.replaceChildren(); $('ownerror').hidden = true;
+  const kg = (x) => (Math.abs(x) >= 10000 ? (x / 1000).toLocaleString('en', { maximumFractionDigits: 1 }) + ' t' : Math.round(x).toLocaleString('en') + ' kg');
+  tile(t, Math.round(r.kwh).toLocaleString('en') + ' kWh', `${r.mode === 'use' ? 'used' : 'generated'} in ${r.hours} hours with readings`);
+  if (r.mode === 'use') {
+    tile(t, kg(r.kg), `CO2 footprint, hour by hour (range ${kg(r.lowKg)} to ${kg(r.highKg)})`);
+    tile(t, Math.round(r.kg * 1000 / r.kwh) + ' g', 'per kWh you used');
+    tile(t, kg(r.avgKg), `what one average factor (${Math.round(r.avgFactor)} g) would have said`);
+    const d = r.kg - r.avgKg;
+    $('ownnote').textContent = `${r.zone}. Your timing ${d >= 0 ? 'adds' : 'saves'} ${kg(Math.abs(d))} compared with using one average factor: you used ${d >= 0 ? 'more' : 'less'} of your power in the hours when the grid was dirtier. Preliminary estimate; footprint only.`;
+  } else {
+    tile(t, kg(r.margKg), 'CO2 avoided on the grid (impact, marginal rate)');
+    tile(t, Math.round(r.margKg * 1000 / r.kwh) + ' g', 'avoided per kWh generated');
+    tile(t, kg(r.kg), 'what the average-factor method would claim');
+    $('ownnote').textContent = `${r.zone}. An impact statement, not a tradable credit, and never subtracted from a footprint. Valid for plants below 1% of the zone's demand. Own emissions of the plant are taken as zero. Preliminary estimate.`;
+  }
+  t.dataset.ready = '1';
+}
+
+function runOwn(text) {
+  try { const { sums, seen } = parseMeter(text); showOwn(ownResult($('zone').value, $('mode').value, sums, seen)); }
+  catch (e) { $('owntiles').replaceChildren(); $('ownnote').textContent = ''; $('ownerror').textContent = e.message; $('ownerror').hidden = false; }
+}
+
+function exampleFactory() {            // a made-up two-shift factory: 120 kWh an hour from 05:00 to 21:00 UTC, 45 kWh otherwise
+  const rows = ['time_utc,kwh'];
+  for (let i = 0; i < D.meta.hours; i++) {
+    const d = new Date((D.first_hour_unix + i * 3600) * 1000), hr = d.getUTCHours();
+    rows.push(`${d.toISOString().slice(0, 16)}Z,${hr >= 5 && hr < 21 ? 120 : 45}`);
+  }
+  return rows.join('\n');
+}
+
+function wireOwn() {
+  let last = null;
+  $('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) { last = await f.text(); runOwn(last); } });
+  $('sample').addEventListener('click', () => { $('mode').value = 'use'; last = exampleFactory(); runOwn(last); });
+  ['mode', 'zone'].forEach((id) => $(id).addEventListener('change', () => { if (last) runOwn(last); }));
+}
+
 async function main() {
   const [d, g, log] = await Promise.all([fetch('data/carbon.json').then((r) => r.json()), fetch('data/gaps.json').then((r) => r.json()), fetch('data/evidence_log.jsonl').then((r) => r.text())]);
   D = d; G = g;
@@ -129,7 +202,7 @@ async function main() {
   D.zones.map((z) => z.zone).sort().forEach((z) => $('zone').append(el('option', z)));
   $('zone').value = D.zones.some((z) => z.zone === 'Germany') ? 'Germany' : D.zones[0].zone;
   ['zone', 'days', 'from'].forEach((id) => $(id).addEventListener('change', drawChart));
-  drawChart(); drawGaps();
+  drawChart(); drawGaps(); wireOwn();
   const last = log.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).pop();
   const a = D.audit.find((r) => r.horizon_hours === 24);
   $('verify').textContent = `Conservation: carbon in ${s.carbon_in_kt} kt, assigned ${s.carbon_assigned_kt} kt, storage change ${s.storage_stock_change_kt} kt; worst hourly error ${s.conservation_residual.toExponential(1)}. Independent check of the marginal rate: ${a ? a.avoided_g_per_kwh_vre.toFixed(0) + ' ± ' + a.avoided_g_per_kwh_vre_se.toFixed(0) : 'n/a'} g per kWh measured day to day, against ${s.marginal_up_g_per_kwh} g from the reference calculation. Result fingerprint ${D.meta.payload_sha256.slice(0, 16)}…, evidence log entry ${last.seq}, root ${last.hash.slice(0, 16)}…. Method ${D.meta.method_version}.`;

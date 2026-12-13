@@ -4,12 +4,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADINGS = ["Purpose", "Inputs", "Outputs", "How to run and test", "Depends on", "How it fails", "Data freshness", "Owner and status"]
-PARENTS = ["data/sources", "layers", "features", "apps", "shared"]  # data/served holds built files, not code
-EXTRA = ["data/registry", "services/jobs"]
+PARENTS = ["data/sources", "layers", "features", "apps", "shared", "services/jobs", "services/research"]
+EXTRA = ["data/registry", "api"]
+SKIP = {"samples", "data", "__pycache__"}      # sample and built-data folders carry a short note, not the eight headings
 
 
 def units() -> list[Path]:
-    found = [p for parent in PARENTS for p in sorted((ROOT / parent).iterdir()) if p.is_dir() and not p.name.startswith(("_", "."))]
+    found = [p for parent in PARENTS if (ROOT / parent).exists() for p in sorted((ROOT / parent).iterdir())
+             if p.is_dir() and not p.name.startswith(("_", ".")) and p.name not in SKIP]
     return found + [ROOT / e for e in EXTRA]
 
 

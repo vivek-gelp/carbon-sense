@@ -80,3 +80,95 @@ def test_pooled_audit_recovers_a_known_displacement():
     assert rows[0]["horizon_hours"] == 1
     assert rows[0]["avoided_g_per_kwh_vre"] == pytest.approx(GAS, rel=1e-3)
     assert rows[0]["induced_g_per_kwh_load"] == pytest.approx(GAS, rel=1e-3)
+
+
+def setup_real():
+    from layers.marginal import large_action
+    s = parse(SAMPLES, ["de", "fr", "ch", "at"], "2026-11-01T00:00Z", 48)
+    b = build(s)
+    E = emissions(b)
+    fu = unobserved_factor(b, E, "neutral")
+    bv = np.full(len(b.boundary), 400.0)
+    tr = trace(b, E, fu, bv)
+    m = marginal(b, tr, factors(b.fuels), fu, bv)
+    return lambda zone, d: large_action(b, tr, m, factors(b.fuels), fu, bv, zone, d), b, m
+
+
+def test_small_action_equals_rate_times_quantity():
+    run_action, b, m = setup_real()
+    de = b.zones.index("Germany")
+    r = run_action("Germany", np.full(48, 1.0))                    # 1 MW more need, every hour
+    assert r["kg"] == pytest.approx(m.up[de].sum(), rel=2e-3)
+    assert r["rate_times_quantity_kg"] == pytest.approx(m.up[de].sum())
+    down = run_action("Germany", np.full(48, -1.0))
+    assert down["kg"] == pytest.approx(-m.down[de].sum(), rel=0.03)   # stored energy is valued with the up-run's carbon value
+
+
+def test_large_action_runs_into_limits_and_differs_from_the_rate():
+    run_action, b, m = setup_real()
+    big = run_action("Germany", np.full(48, 15_000.0))             # a quarter of German demand
+    small = run_action("Germany", np.full(48, 1.0))
+    assert big["share_redirected_by_limits"] > 0.05 and small["share_redirected_by_limits"] < 1e-6
+    assert abs(big["kg"] - big["rate_times_quantity_kg"]) / big["rate_times_quantity_kg"] > 0.01
+    assert np.isfinite(big["kg_per_hour"]).all() and (big["kg_per_hour"] >= 0).all()
+    assert big["g_per_kwh"] < max(direct_factor(k) for k in b.fuels) * 1.01
+
+
+def test_large_action_by_hand_gas_fills_up_then_coal():
+    """Gas follows load but can only rise 5 MW more; coal takes the rest of a 20 MW action."""
+    from conftest import make_state
+    from layers.marginal import large_action
+    T = 200
+    rng = np.random.default_rng(3)
+    load = 100 + rng.uniform(0, 20, T)
+    load[0] = 115.0
+    gas = load - 70                                                # 30..50
+    coal = np.full(T, 70.0)
+    coal[1:60] += np.linspace(0, 30, 59) * 0                       # coal flat in history...
+    s = make_state(["A"], ["Fossil hard coal", "Fossil gas"], gen=[[coal, gas]], load=[load], flows={})
+    b = build(s)
+    E = emissions(b)
+    fu = unobserved_factor(b, E, "neutral")
+    tr = trace(b, E, fu, np.zeros(0))
+    m = marginal(b, tr, factors(b.fuels), fu, np.zeros(0))
+    d = np.zeros(T)
+    d[0] = 1.0
+    one = large_action(b, tr, m, factors(b.fuels), fu, np.zeros(0), "A", d)
+    assert one["kg"] == pytest.approx(GAS, rel=1e-6)               # small: all gas
+    d[0] = 20.0
+    big = large_action(b, tr, m, factors(b.fuels), fu, np.zeros(0), "A", d)
+    assert big["share_redirected_by_limits"] > 0.5                 # gas headroom at hour 0 is under 5 MW of the 20
+    assert big["share_beyond_known_headroom"] > 0                  # coal never moved in history: flagged, not hidden
+
+
+def test_large_action_storage_is_capped_and_uncapped_parts_are_reported():
+    """Austria's response is mostly storage. A huge action must not put more on storage than storage ever delivered,
+    and whatever lands on components without a cap is reported, not hidden."""
+    from layers.marginal import _headroom
+    run_action, b, m = setup_real()
+    ch = b.zones.index("Austria")
+    up, down = _headroom(b, "up")[2], _headroom(b, "down")[2]
+    sto = np.nan_to_num(b.discharge) - np.nan_to_num(b.charge)
+    assert up.shape == sto.shape and (up >= 0).all() and (down >= 0).all()
+    assert np.allclose(up[ch], sto[ch].max() - sto[ch]) and np.allclose(down[ch], sto[ch] - sto[ch].min())
+    assert m.shares.storage[ch] > 0.3                               # storage is most of the Austrian response
+    small, big = run_action("Austria", np.full(48, 1.0)), run_action("Austria", np.full(48, 8_000.0))
+    assert big["share_redirected_by_limits"] > small["share_redirected_by_limits"] + 0.2
+    assert big["share_beyond_known_headroom"] > 0.1                 # 8,000 MW is beyond anything Austria showed: flagged
+    assert 0 < small["share_on_uncapped_components"] < big["share_on_uncapped_components"] < 1
+    assert small["kg"] == pytest.approx(m.up[ch].sum(), rel=0.03)   # equal to the rate except the hour storage is at its maximum
+    assert np.isfinite(big["kg"]) and big["kg"] > 0
+
+
+def test_large_action_storage_cap_by_hand():
+    """One zone: load met by flat coal plus storage that discharges 0..10 MW. Storage learned share is 1, its
+    largest discharge is 10 MW. At an hour where it gives 4 MW, a 20 MW action can put only 6 MW on storage."""
+    from conftest import make_state
+    from layers.marginal import _headroom
+    T = 100
+    dis = np.tile([0.0, 4.0, 10.0, 6.0], T // 4)
+    s = make_state(["A"], ["Fossil hard coal"], gen=[[np.full(T, 50.0)]], load=[50.0 + dis], flows={})
+    s.discharge[0] = dis
+    b = build(s)
+    cap = _headroom(b, "up")[2]
+    assert cap[0, 1] == pytest.approx(6.0) and cap[0, 2] == pytest.approx(0.0)

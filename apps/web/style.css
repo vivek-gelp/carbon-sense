@@ -33,3 +33,7 @@ th{font-weight:600;color:var(--text-secondary);font-size:13px}
 th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;font-weight:600}
 tr.sel td{background:var(--surface-2)}
 footer{margin-top:40px;padding-bottom:40px}
+
+button#sample{font:inherit;padding:4px 10px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--grid);border-radius:6px;cursor:pointer}
+button#sample:hover{border-color:var(--text-secondary)}
+[hidden]{display:none!important}

@@ -1,16 +1,16 @@
-# services/jobs
+# services/jobs/build_month
 
 ## Purpose
 Wires the layers together: build one window (a month) for all zones, write results, the gap register and an evidence-log entry.
 
 ## Inputs
-Raw files folder, window start, hours, country codes; `--fetch` to download first.
+Raw files folder, window start, hours, country codes; `--fetch` to download first; `--with-elexon` to model Great Britain from Elexon data.
 
 ## Outputs
 `carbon.json`, `gaps.json`, `grid.json`, `evidence_log.jsonl` in the output folder; with `--served`, the window folder the API reads (`data/served/<window>`); and (with `--web`) in `apps/web/data`.
 
 ## How to run and test
-`python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --fetch`; test: `python -m pytest -q services/jobs`.
+`python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --fetch`; test: `python -m pytest -q services/jobs/build_month`.
 
 ## Depends on
 Everything below it: `data/sources`, `data/registry`, `layers`, `features`, `shared`.

@@ -1,4 +1,4 @@
-"""Carbon Sense method constants and the shared grid data model (carbon-method/1.0.0).
+"""Carbon Sense method constants and the shared grid data model (carbon-method/1.1.0).
 
 Everything a result depends on that is a choice, not a measurement, lives here or in
 data/registry, so the gap register can publish it. Change a value -> bump METHOD_VERSION.
@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-METHOD_VERSION = "carbon-method/1.0.0"
+METHOD_VERSION = "carbon-method/1.1.0"
 
 # Fuel carbon content (kg CO2 per GJ of fuel, IPCC 2006 Guidelines vol. 2 table 2.2 defaults)
 # and an ASSUMED fleet net electrical efficiency. Direct factor = 3.6 * EF / efficiency (g/kWh).
@@ -110,3 +110,26 @@ def _np(o):
     if isinstance(o, np.generic):
         return o.item()
     raise TypeError(type(o))
+
+
+def merge_states(base: GridState, other: GridState) -> GridState:
+    """Combine two sources over the same hours. A zone present in both takes `other`'s data entirely
+    (generation, load, storage and its own flow reports): one zone, one source."""
+    if not np.array_equal(base.hours, other.hours):
+        raise ValueError("sources cover different hours")
+    zones = base.zones + [z for z in other.zones if z not in base.zones]
+    fuels = base.fuels + [k for k in other.fuels if k not in base.fuels]
+    Z, K, T = len(zones), len(fuels), base.n_hours
+    gen, load = np.full((Z, K, T), np.nan), np.full((Z, T), np.nan)
+    charge, discharge = np.zeros((Z, T)), np.zeros((Z, T))
+    for src in (base, other):
+        for zi, z in enumerate(src.zones):
+            i = zones.index(z)
+            gen[i] = np.nan
+            for ki, k in enumerate(src.fuels):
+                gen[i, fuels.index(k)] = src.gen[zi, ki]
+            load[i], charge[i], discharge[i] = src.load[zi], src.charge[zi], src.discharge[zi]
+    flows = {k: v for k, v in base.flows.items() if k[0] not in other.zones}
+    flows.update(other.flows)
+    return GridState(zones=zones, hours=base.hours, fuels=fuels, gen=gen, load=load, charge=charge, discharge=discharge,
+                     flows=flows, sources=base.sources + other.sources)

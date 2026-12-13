@@ -7,7 +7,7 @@ The carbon of every kWh of electricity, by place and hour, worldwide: what a kWh
 Python 3.12+, numpy only for the engine. Static web page in `apps/web` (no build step). Read API and MCP endpoint in `apps/api` (standard library only). Later: own database (one per product), scheduled runs in GitHub Actions. No AGPL code (PyPSA-Earth, Electricity Maps contrib excluded; do not copy from them).
 
 ## Layout and folder rules
-`data/sources/<source>` and `data/registry` -> `layers/<layer>` -> `features/<feature>` -> `apps/web`, plus `services/jobs` and `shared/method`.
+`data/sources/<source>` and `data/registry` -> `layers/<layer>` -> `features/<feature>` -> `apps/<app>`, plus `services/jobs/<job>`, `services/research/<study>`, `shared/method` and `api/` (hosting adapter only). Folder map and data flow: `docs/architecture.md`.
 - Dependencies run one way. `shared` may be used by all; `services/jobs` wires everything together.
 - Import a folder only through its `__init__.py`, never a module inside it.
 - A feature can be removed by deleting its folder; each has an `ENABLED` switch. Features do not import each other.
@@ -21,7 +21,9 @@ python -m pytest -q
 ruff check .
 python scripts/check_readmes.py
 python scripts/check_imports.py
-python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --served data/served/2026-11 --fetch
+python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --web apps/web/data --served data/served/2026-11 --with-elexon --fetch
+python -m services.jobs.statement buyer --window out/2026-11 --zone Germany --meter services/jobs/statement/samples/synthetic_factory_meter_15min.csv
+python -m services.jobs.large_action --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --with-elexon --zone Germany --generation plant.csv
 python -m http.server -d apps/web 8000
 CARBON_SENSE_API_TOKENS=dev python -m apps.api 8010      # live API and MCP, reads data/served
 ```
@@ -42,4 +44,6 @@ CARBON_SENSE_API_TOKENS=dev python -m apps.api 8010      # live API and MCP, rea
 - Secrets only in environment settings. Customer meter data never goes in the repo.
 - One owner per dataset: this repo collects European hourly generation and flows once and serves them, with the carbon results, through `apps/api` (HTTP and MCP) under the contracts in `docs/contracts/`. Other products (renewables-globe, open-re-forecast, plant-ledger, power-paper-trade) are separate repos and databases: never copy their code or keep copies of their data, and they read ours from the API.
 - The API is closed without a token until the source's republication terms are confirmed.
+- `main` holds code, samples and one frozen month for the page; live built data is only on the `served-data` branch, written by the `refresh` workflow and hosted from there. Never commit `data/served/` or raw data to main.
+- The review thread passes a pull request before it merges.
 - Decisions a later session would have to ask again go in `docs/decisions/`.

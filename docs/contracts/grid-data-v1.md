@@ -9,7 +9,7 @@ The cleaned hourly energy data Carbon Sense owns for the zones it models. One ow
 | `contract`, `zone`, `unit` | `grid-data/v1`; MW, hourly mean, UTC |
 | `source`, `state` | origin of the data; `preliminary` (the source revises recent days) |
 | `hour_start_unix` | start of each hour, UTC |
-| `generation` | one series per fuel group, source's names (e.g. `Solar`, `Wind onshore`, `Fossil gas`); a fuel absent from the zone is omitted |
+| `generation` | one series per fuel group, source's names (e.g. `Solar`, `Wind onshore`, `Fossil gas`); a fuel absent from the zone is omitted. For the United Kingdom the source reports one wind figure (onshore and offshore together, transmission-metered only); it is served under `Wind offshore` until a versioned change adds a plain wind group |
 | `unobserved_generation` | supply the source does not report, inferred from the balance (never hidden) |
 | `consumption` | load including network losses, from the balance |
 | `storage_charge`, `storage_discharge` | pumped storage and batteries |

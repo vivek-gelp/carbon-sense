@@ -1,7 +1,7 @@
 """Build one window end to end: raw -> balance -> emissions -> tracing (low/central/high) -> marginal ->
 gap register -> served JSON + evidence-log entry.
 
-python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11
+python -m services.jobs.build_month --raw data/raw/2026-11 --start 2026-11-01T00:00Z --hours 720 --out out/2026-11 --with-elexon
 Add --fetch to download missing raw files first.
 """
 from __future__ import annotations
@@ -14,18 +14,26 @@ from pathlib import Path
 import numpy as np
 
 from data.registry import boundary_vector
+from data.sources import elexon
 from data.sources.energy_charts import COUNTRIES, fetch, parse
 from features import evidence_log, gaps
 from layers.balance import build
 from layers.emissions import emissions, factors, unobserved_factor
 from layers.marginal import marginal, pooled_audit
 from layers.tracing import origin_shares, trace
-from shared.method import METHOD_VERSION, content_hash
+from shared.method import METHOD_VERSION, content_hash, merge_states
+
+SOURCE_EC = "Energy-Charts (Fraunhofer ISE), api.energy-charts.info: public_power and cbpf"
+SOURCE_ELEXON = "Elexon Insights (BMRS), data.elexon.co.uk: FUELHH and demand outturn, for Great Britain"
 
 
-def run(raw: str, start: str, hours: int, countries: list[str] | None = None) -> dict:
+def run(raw: str, start: str, hours: int, countries: list[str] | None = None, with_elexon: bool = False) -> dict:
     countries = countries or list(COUNTRIES)
     state = parse(raw, countries, start, hours)
+    source = SOURCE_EC
+    if with_elexon:                                          # Great Britain from its own operator's data
+        state = merge_states(state, elexon.parse(raw, start, hours))
+        source = f"{SOURCE_EC}; {SOURCE_ELEXON}"
     bal = build(state)
     if not bal.zones:
         raise SystemExit("no zone has enough data to model")
@@ -84,14 +92,14 @@ def run(raw: str, start: str, hours: int, countries: list[str] | None = None) ->
     }
     result = {
         "meta": {"method_version": METHOD_VERSION, "window_start": start, "hours": hours, "state": "preliminary",
-                 "source": "Energy-Charts (Fraunhofer ISE), api.energy-charts.info: public_power and cbpf",
+                 "source": source,
                  "raw_files": state.sources, "unit": "g CO2 per kWh, direct, at grid level (network losses included in consumption)"},
         "system": system, "audit": audit, "zones": zones, "hourly": hourly, "first_hour_unix": int(bal.hours[0]),
     }
-    return {"result": result, "gaps": register, "grid": _grid(bal, state.sources, start, hours)}
+    return {"result": result, "gaps": register, "grid": _grid(bal, state.sources, start, hours, source)}
 
 
-def _grid(bal, sources, start: str, hours: int) -> dict:
+def _grid(bal, sources, start: str, hours: int, source: str) -> dict:
     """The cleaned hourly energy data this product owns and serves (grid-data/v1). MW, hourly means, UTC."""
     ints = lambda x: np.round(x).astype(int).tolist()  # noqa: E731
     names = bal.zones + bal.boundary
@@ -107,7 +115,7 @@ def _grid(bal, sources, start: str, hours: int) -> dict:
         }
     return {"meta": {"contract": "grid-data/v1", "window_start": start, "hours": hours, "state": "preliminary",
                      "unit": "MW, hourly mean, UTC; net_import positive = into the zone",
-                     "source": "Energy-Charts (Fraunhofer ISE), api.energy-charts.info: public_power and cbpf",
+                     "source": source,
                      "raw_files": sources, "not_modelled": {b: bal.stats[b]["reason"] for b in bal.boundary if b in bal.stats}},
             "first_hour_unix": int(bal.hours[0]), "zones": zones}
 
@@ -145,13 +153,16 @@ def main(argv=None):
     ap.add_argument("--served", default=None, help="also write the API's window folder here (e.g. data/served/2026-11)")
     ap.add_argument("--countries", default=None, help="comma-separated country codes; default all")
     ap.add_argument("--fetch", action="store_true")
+    ap.add_argument("--with-elexon", action="store_true", help="model Great Britain from Elexon data (zone 'United Kingdom')")
     ap.add_argument("--now", default=None)
     a = ap.parse_args(argv)
     countries = a.countries.split(",") if a.countries else list(COUNTRIES)
     if a.fetch:
         end = (dt.datetime.fromisoformat(a.start.replace("Z", "+00:00")) + dt.timedelta(hours=a.hours)).strftime("%Y-%m-%dT%H:%MZ")
         fetch(a.raw, countries, a.start, end)
-    built = run(a.raw, a.start, a.hours, countries)
+        if a.with_elexon:
+            elexon.fetch(a.raw, a.start, end)
+    built = run(a.raw, a.start, a.hours, countries, a.with_elexon)
     now = a.now or dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
     entry = write(a.out, built, a.web, now, a.served)
     s = built["result"]["system"]
@@ -159,5 +170,3 @@ def main(argv=None):
           f"conservation residual {s['conservation_residual']:.1e}; log entry {entry['seq']} {entry['hash'][:12]}")
 
 
-if __name__ == "__main__":
-    main()

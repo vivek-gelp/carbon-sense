@@ -1,6 +1,6 @@
-# Carbon Sense methodology, version 1.0 (`carbon-method/1.0.0`)
+# Carbon Sense methodology, version 1.1 (`carbon-method/1.1.0`)
 
-Frozen 11 Dec 2026 after four critique passes. This file is the master; the code in `shared/method`, `layers/` and `features/` implements it and the tests check it. A change here needs a new version and a note in `docs/decisions/`.
+Version 1.0 frozen 11 Dec 2026 after four critique passes. Version 1.1 (13 Dec 2026) adds the with/without run for large actions; no number produced by 1.0 changes. This file is the master; the code in `shared/method`, `layers/` and `features/` implements it and the tests check it. A change here needs a new version and a note in `docs/decisions/`.
 
 ## 1. What is calculated
 
@@ -67,7 +67,7 @@ Outputs: MER-up (one more kWh needed, or a plant absent), MER-down (one less kWh
 - Plant: Σ generation(t)·MER-up(t) − own emissions. A clean kWh made in a surplus hour saves little; the same kWh in a coal-marginal hour saves a lot. Savings fall as the grid gets cleaner, and the hourly rate shows it.
 - Storage: Σ discharge·MER − Σ charging·MER. Can be negative (charging on coal, discharging onto gas).
 - Shifted load: kWh × (MER-down in the hour left − MER-up in the hour entered).
-- Large actions (above 1% of zone demand, C8) are refused: rate × quantity is not valid there; they need the grid run with and without the action (not built yet).
+- Large actions (above 1% of zone demand, C8) use the with/without run, not rate × quantity: the change in need is placed step by step on the components that respond in the zone. Plant groups and borders take their share only up to their remaining headroom (their observed range in the window, with the same thresholds as M9 step 2), and storage only up to the largest net discharge or charge seen in the window; what a component cannot take is offered to the others. Two components have no observed range and are not capped: unreported generation and flows from outside the model. The share of the action placed on them is reported with every result (`share_on_uncapped_components`); the part met by imports becomes extra need in the neighbour, and so on until everything is placed. Stored energy is valued at Λ, reservoir water at V. For a small action no limit binds and the result equals rate × quantity (tested; the exception is the single hour in which a zone's storage is at its window maximum). The share that ran into limits, and the share that could not be placed within any observed headroom, are reported with the result.
 
 **M11 Long-run (build margin).** A new plant also changes what gets built or retired. Not in v1.0. Planned: combined margin on the CDM pattern (operating margin from M9, build margin from the most recent capacity additions), reported separately and labelled as scenario-dependent.
 
@@ -98,12 +98,19 @@ C1 proportional mixing at each zone. C2 one-hour steps. C3 headline is direct co
 | Hydro operator | Reservoir water is storage, you treat it as generation | Valued at the window-mean marginal rate for now; listed as a gap |
 | Everyone | What do you not know? | Gap register built into every run |
 
-## 8. Test on real data (26 European zones, 1 to 30 November 2026, Energy-Charts)
+## 8. Test on real data (27 zones, 1 to 30 November 2026)
 
-- Conservation: worst hourly error 5.3e-16. Carbon in 54,359 kt = assigned 54,349 kt + storage change 10 kt.
-- System average 213 g/kWh generated. Germany produced at 374, consumed at 362 (range 305 to 416); France 36/41; Poland 628/607; Switzerland 30/61; Luxembourg 65/271; Estonia 670/333.
-- Marginal: 274 g/kWh (up), 273 (down), 179 same-hour. Audit: 160 ± 4 at 1 hour, 229 ± 10 at 6 hours, 285 ± 22 at 24 hours. The reference rate sits inside the 24-hour audit's range.
-- Gaps: 3.0% of supply is not reported by the source (Ireland 25%); Denmark and the UK could not be modelled; grades C 19, D 5, E 2, none A or B.
+Sources: Energy-Charts for 26 continental zones; Elexon for Great Britain (added 12 Dec 2026, which closed the "United Kingdom not modelled" gap).
+
+- Conservation: worst hourly error 6.0e-16. Carbon in 58,608 kt = assigned 58,598 kt + storage change 10 kt.
+- System average 211 g/kWh generated. Germany produced at 374, consumed at 362 (range 306 to 416); France 36/41; Poland 628/607; United Kingdom 194/183; Switzerland 30/61.
+- Marginal: 288 g/kWh (up), 193 same-hour. Audit: 172 ± 4 at 1 hour, 236 ± 11 at 6 hours, 312 ± 23 at 24 hours. The reference rate is 1.0 standard errors from the 24-hour audit.
+- Gaps: 2.7% of supply is not reported by the sources (Ireland 25%); Denmark could not be modelled; grades C 20 D 5 E 2, none A or B.
+- With 26 zones and one source (v1.0's first run) the figures were: average 213, marginal 274, audit 285 ± 22.
+
+### Three-month check (September to November 2026)
+
+The same code was run on three separate months (`services/research/three_month_check/results.md`). Carbon balanced exactly in each. The marginal rate from the reference algorithm was 327, 317 and 288 g/kWh against an observed 24-hour response of 359 ± 22, 351 ± 21 and 312 ± 23: within the audit's error each month, but below it every time (7 to 10%). This bias is stated wherever the marginal rate is quoted until a method change closes it.
 
 ## 9. Limits to state whenever a number is quoted
 

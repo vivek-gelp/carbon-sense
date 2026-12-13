@@ -12,6 +12,15 @@ ENABLED = True
 GRADES = ((0.10, "A"), (0.20, "B"), (0.35, "C"), (0.60, "D"))
 
 KNOWN_GAPS = [
+    {"gap": "The marginal rate sits 7 to 10% below the observed 24-hour response in each of three months tested",
+     "effect": "impact statements are likely on the low side by that much",
+     "closes_with": "a method change to the learned shares for delayed response behind storage and reservoir hydro; see services/research/three_month_check"},
+    {"gap": "In with/without runs, unreported generation and flows from outside the model are not capped (nothing is observed to cap them by)",
+     "effect": "a very large action can place more on them than they could deliver; each result reports the share placed on uncapped components",
+     "closes_with": "reported generation for the unobserved part and modelling the neighbouring zones"},
+    {"gap": "With/without runs take headroom from each plant group's, border's and storage's observed range in the window, not from capacities and outages",
+     "effect": "a group that did not move in the window looks immovable; the share placed beyond known headroom is reported",
+     "closes_with": "unit capacities and availability (ENTSO-E outages, operator data)"},
     {"gap": "Emission factors are fuel defaults, not plant-specific", "effect": "every zone; band of +/-10% applied",
      "closes_with": "unit-level measured emissions (EU ETS, US CEMS, India CEA station data) or operator-supplied data"},
     {"gap": "Part-load efficiency and start-up fuel are not modelled", "effect": "understates emissions of plants cycling for wind and solar",
@@ -27,6 +36,11 @@ KNOWN_GAPS = [
      "closes_with": "reservoir levels and inflows"},
     {"gap": "Marginal response shares are learned from one window of history", "effect": "noisy for small zones",
      "closes_with": "longer history; operator-published marginal units"},
+    {"gap": "Great Britain is seen at transmission level only: rooftop solar and small wind appear as lower demand",
+     "effect": "United Kingdom intensity is per kWh of transmission demand, slightly above the true figure on sunny hours",
+     "closes_with": "the system operator's embedded solar and wind estimates"},
+    {"gap": "Northern Ireland is not modelled", "effect": "flows between Great Britain, Ireland and Northern Ireland use an assumed intensity",
+     "closes_with": "SEMO / EirGrid all-island data"},
     {"gap": "Results are preliminary: source data can be revised", "effect": "all values", "closes_with": "settlement-grade data, then a final record"},
     {"gap": "Source data licence terms not yet confirmed for republication", "effect": "publication", "closes_with": "written terms from each source"},
 ]
