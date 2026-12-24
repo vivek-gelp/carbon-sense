@@ -4,18 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Carbon Sense: the carbon of every kWh</title>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="viz-root">
+<body>
 <header>
-  <h1>Carbon Sense</h1>
+  <div class="bar">
+    <h1>Carbon Sense</h1>
+    <nav aria-label="On this page">
+      <a href="#hourly">Hour by hour</a>
+      <a href="#own">Your data</a>
+      <a href="#allzones">All zones</a>
+      <a href="#check">Method check</a>
+      <a class="out" href="#gaps">Gap register</a>
+    </nav>
+  </div>
   <p class="lede">The carbon of every kWh, by place and hour. Open method. Every gap published.</p>
   <p id="stale" class="banner" role="status"></p>
 </header>
 <main>
   <section id="tiles" class="tiles" aria-label="System summary"></section>
 
-  <section>
+  <section id="hourly">
     <h2>One zone, hour by hour</h2>
     <div class="controls">
       <span class="field"><label for="zone">Zone</label> <select id="zone"></select></span>
@@ -30,7 +40,7 @@
     <p id="zonefacts" class="note"></p>
   </section>
 
-  <section>
+  <section id="own">
     <h2>Try your own data</h2>
     <p class="note">Pick a file of hourly or 15-minute readings (two columns: time in UTC, kWh) for the zone chosen above. The file is read in your browser and is not sent anywhere.</p>
     <div class="controls">
@@ -43,13 +53,13 @@
     <p id="ownnote" class="note"></p>
   </section>
 
-  <section>
+  <section id="allzones">
     <h2>All zones</h2>
     <p class="note">Grams of CO2 per kWh, direct emissions, window average. "Produced" is what the zone's own plants emit per kWh. "Consumed" follows the power through the wires, including imports and storage.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="All zones table"><table id="zones" class="wide"></table></div>
   </section>
 
-  <section>
+  <section id="gaps">
     <h2>What we do not know</h2>
     <p class="note">A number is only as good as the data behind it. This is the full list of gaps and of every assumed value standing in for missing data. If you have a better source, it replaces the assumption.</p>
     <div id="gapsummary" class="tiles"></div>
@@ -61,7 +71,7 @@
     <div class="scroll" tabindex="0" role="region" aria-label="Assumed values table"><table id="assumptions" class="stack"></table></div>
   </section>
 
-  <section>
+  <section id="check">
     <h2>Check it yourself</h2>
     <p class="note" id="verify"></p>
     <h3>Fixed conventions</h3>

@@ -1,0 +1,21 @@
+# Light check for Markdown-only changes, which the main test job skips: every unit folder README keeps its eight headings.
+name: readmes
+on:
+  pull_request:
+    paths:
+      - "**/*.md"
+permissions:
+  contents: read
+concurrency:
+  group: readmes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  readmes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/check_readmes.py

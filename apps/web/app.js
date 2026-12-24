@@ -8,6 +8,14 @@ let D, G, sortKey = 'consumption_g_per_kwh', sortDir = -1;
 
 function tile(parent, value, label) { const t = el('div', undefined, 'tile'); t.append(el('b', value), el('span', label)); parent.append(t); }
 
+// The range band: a figure's low to high range drawn to one shared scale, with a tick at the figure itself.
+function rangeBand({ v, lo, hi }) {
+  const top = Math.max(100, Math.ceil(Math.max(...D.zones.map((z) => z.high)) / 100) * 100), pc = (x) => (Math.min(x, top) / top * 100).toFixed(1) + '%';
+  const s = el('span', undefined, 'range'); s.setAttribute('aria-hidden', 'true');
+  s.style.setProperty('--v', pc(v)); s.style.setProperty('--lo', pc(lo)); s.style.setProperty('--hi', pc(hi));
+  return s;
+}
+
 function table(node, cols, rows, onRow, selected) {
   node.replaceChildren();
   const thead = el('thead'), tr = el('tr');
@@ -20,7 +28,11 @@ function table(node, cols, rows, onRow, selected) {
   const tb = el('tbody');
   rows.forEach((r) => {
     const row = el('tr'); if (selected && selected(r)) row.className = 'sel';
-    cols.forEach((c) => { const v = c.get ? c.get(r) : r[c.key]; const td = el('td', v === null || v === undefined ? '–' : String(v), c.num ? 'n' : ''); td.dataset.label = c.label; row.append(td); });
+    cols.forEach((c) => {
+      const v = c.get ? c.get(r) : r[c.key]; const td = el('td', v === null || v === undefined ? '–' : String(v), c.num ? 'n' : ''); td.dataset.label = c.label;
+      const b = c.band && c.band(r); if (b) td.append(rangeBand(b));
+      row.append(td);
+    });
     if (onRow) { row.style.cursor = 'pointer'; row.addEventListener('click', () => onRow(r)); }
     tb.append(row);
   });
@@ -41,7 +53,7 @@ function drawChart() {
   const x = (i) => m.l + (i / (n - 1)) * (W - m.l - m.r), y = (v) => H - m.b - (v / ymax) * (H - m.t - m.b);
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Hourly carbon intensity for ${zone}, grams of CO2 per kWh. The zone table below holds the numbers.` });
   for (let v = 0; v <= ymax; v += ymax / 4) {
-    s.append(svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--grid)', 'stroke-width': 1 }));
+    s.append(svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--color-border-subtle)', 'stroke-width': 1 }));
     const t = svg('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = Math.round(v); s.append(t);
   }
   const unit = svg('text', { x: m.l, y: H - 4 }); unit.textContent = 'g CO2 per kWh · time in UTC'; s.append(unit);
@@ -52,13 +64,13 @@ function drawChart() {
   }
   const lo = h.low.slice(a, b), hi = ser[2], c = ser[0], mu = ser[1];
   const band = hi.map((v, i) => `${x(i)},${y(v)}`).concat(lo.map((v, i) => `${x(i)},${y(v)}`).reverse()).join(' ');
-  s.append(svg('polygon', { points: band, fill: 'var(--series-1-band)', opacity: 0.7 }));
+  s.append(svg('polygon', { points: band, fill: 'var(--color-data-range-fill)', opacity: 0.7 }));
   const line = (arr, col) => svg('polyline', { points: arr.map((v, i) => `${x(i)},${y(v)}`).join(' '), fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round' });
-  s.append(line(mu, 'var(--series-2)'), line(c, 'var(--series-1)'));
+  s.append(line(mu, 'var(--color-data-impact)'), line(c, 'var(--color-data-range)'));
   let y1 = y(c[n - 1]), y2 = y(mu[n - 1]);
   if (Math.abs(y1 - y2) < 16) { const mid = (y1 + y2) / 2; if (y1 <= y2) { y1 = mid - 8; y2 = mid + 8; } else { y1 = mid + 8; y2 = mid - 8; } }
   if (!narrow) [['Consumed here', y1], ['One extra kWh', y2]].forEach(([txt, yy]) => { const t = svg('text', { x: W - m.r + 8, y: yy + 4, class: 'lab' }); t.textContent = txt; s.append(t); });
-  const hair = svg('line', { y1: m.t, y2: H - m.b, stroke: 'var(--text-secondary)', 'stroke-width': 1, visibility: 'hidden' });
+  const hair = svg('line', { y1: m.t, y2: H - m.b, stroke: 'var(--color-text-muted)', 'stroke-width': 1, visibility: 'hidden' });
   s.append(hair);
   const box = $('chart'); box.replaceChildren(s);
   const tip = el('div', undefined, 'tip'); tip.style.display = 'none'; box.append(tip);
@@ -90,8 +102,9 @@ function drawZones() {
   const sort = (k) => { sortDir = sortKey === k ? -sortDir : -1; sortKey = k; drawZones(); };
   const num = (key, label) => ({ key, label, num: true, sort });
   table($('zones'), [
-    { key: 'zone', label: 'Zone', sort }, num('production_g_per_kwh', 'Produced'), num('consumption_g_per_kwh', 'Consumed'),
-    { label: 'Range', num: true, get: (r) => `${r.low}–${r.high}` }, num('lifecycle_g_per_kwh', 'Lifecycle'),
+    { key: 'zone', label: 'Zone', sort },
+    { ...num('consumption_g_per_kwh', 'Consumed (range)'), get: (r) => `${r.consumption_g_per_kwh} (${r.low}–${r.high})`, band: (r) => ({ v: r.consumption_g_per_kwh, lo: r.low, hi: r.high }) },
+    num('production_g_per_kwh', 'Produced'), num('lifecycle_g_per_kwh', 'Lifecycle'),
     num('marginal_up_g_per_kwh', 'One extra kWh'), num('storage_discharge_g_per_kwh', 'Storage discharge'),
     { key: 'import_share', label: 'Imported', num: true, sort, get: (r) => Math.round(r.import_share * 100) + '%' },
     { key: 'unobserved_share', label: 'Not reported', num: true, sort, get: (r) => (r.unobserved_share * 100).toFixed(1) + '%' },
@@ -107,7 +120,7 @@ function drawGaps() {
   tile(t, Object.entries(s.grades).filter(([, v]) => v).map(([g, v]) => `${v}×${g}`).join(' ') || '–', 'confidence grades (A best)');
   table($('gapzones'), [
     { key: 'zone', label: 'Zone' }, { key: 'confidence_grade', label: 'Grade' },
-    { label: 'Consumed (range)', num: true, get: (r) => (r.status === 'modelled' ? `${r.intensity_g_per_kwh} (${r.low}–${r.high})` : '–') },
+    { label: 'Consumed (range)', num: true, get: (r) => (r.status === 'modelled' ? `${r.intensity_g_per_kwh} (${r.low}–${r.high})` : '–'), band: (r) => (r.status === 'modelled' ? { v: r.intensity_g_per_kwh, lo: r.low, hi: r.high } : null) },
     { label: 'Not reported', num: true, get: (r) => (r.unobserved_share === undefined ? '–' : (r.unobserved_share * 100).toFixed(1) + '%') },
     { label: 'From outside the model', num: true, get: (r) => (r.boundary_import_share === undefined ? '–' : (r.boundary_import_share * 100).toFixed(1) + '%') },
     { label: 'Why', get: (r) => r.reason || (r.status === 'modelled' ? 'default emission factors; see known gaps' : '') },
@@ -195,6 +208,7 @@ async function main() {
   D = d; G = g;
   const end = new Date((D.first_hour_unix + D.meta.hours * 3600) * 1000), age = Math.round((Date.now() - end) / 864e5);
   $('stale').textContent = `Showing ${D.meta.window_start.slice(0, 10)} to ${end.toISOString().slice(0, 10)} (${D.meta.state}; built ${D.meta.generated_at.slice(0, 10)}).` + (age > STALE_DAYS ? ` This data is ${age} days old.` : '');
+  $('stale').classList.toggle('stale', age > STALE_DAYS);
   const s = D.system, t = $('tiles');
   tile(t, `${s.average_g_per_kwh} g`, 'average CO2 per kWh generated');
   tile(t, `${s.marginal_up_g_per_kwh} g`, 'CO2 from one extra kWh used (marginal)');
