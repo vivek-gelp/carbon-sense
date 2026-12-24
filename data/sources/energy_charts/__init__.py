@@ -28,6 +28,7 @@ STORAGE_IN = {"Hydro pumped storage consumption", "Battery Consumption"}
 NOT_GENERATION = {"Load", "Residual load", "Renewable share of load", "Renewable share of generation",
                   "Cross border electricity trading"} | STORAGE_IN | STORAGE_OUT
 KINDS = ("public_power", "cbpf")
+RETRY_CODES = {429, 500, 502, 503, 504}   # rate limit and passing server errors: wait and try again
 
 
 class IngestError(ValueError):
@@ -50,7 +51,7 @@ def fetch(raw_dir: str | Path, countries: list[str], start: str, end: str, pause
                 continue
             url = url_for(kind, c, start, end)
             body = None
-            for wait in (20, 60, 120, None):                 # the source rate-limits: back off, never hammer
+            for wait in (20, 60, 120, None):                 # the source rate-limits and sometimes answers 503: back off, never hammer
                 try:
                     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "carbon-sense"}), timeout=120) as r:
                         body = r.read()
@@ -58,7 +59,11 @@ def fetch(raw_dir: str | Path, countries: list[str], start: str, end: str, pause
                 except urllib.error.HTTPError as e:
                     if e.code == 404:
                         break
-                    if e.code != 429 or wait is None:
+                    if e.code not in RETRY_CODES or wait is None:
+                        raise
+                    time.sleep(wait)
+                except (urllib.error.URLError, TimeoutError):  # dropped connection or timeout: same back-off
+                    if wait is None:
                         raise
                     time.sleep(wait)
             if body is None:

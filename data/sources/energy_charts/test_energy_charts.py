@@ -1,11 +1,13 @@
 import json
 import shutil
+import urllib.error
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from data.sources.energy_charts import IngestError, parse, url_for
+import data.sources.energy_charts as ec
+from data.sources.energy_charts import IngestError, fetch, parse, url_for
 
 SAMPLES = Path(__file__).parent / "samples"
 CODES = ["de", "fr", "ch", "at"]
@@ -81,3 +83,45 @@ def test_missing_file_without_a_recorded_404_still_stops(tmp_path):
         shutil.copy(f, tmp_path / f.name)
     with pytest.raises(IngestError, match="unreadable"):
         parse(tmp_path, ["de", "fr"], START, 48)
+
+
+class _Resp:
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self.body
+
+
+def test_fetch_waits_and_retries_when_the_source_is_briefly_unavailable(tmp_path, monkeypatch):
+    """A 503 from the source is passing: wait and try again rather than failing the whole refresh."""
+    answers = [urllib.error.HTTPError("u", 503, "Service Unavailable", {}, None), _Resp(b'{"ok": 1}'), _Resp(b'{"ok": 2}')]
+
+    def fake_urlopen(req, timeout):
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    waits = []
+    monkeypatch.setattr(ec.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ec.time, "sleep", waits.append)
+    written = fetch(tmp_path, ["de"], "a", "b", pause=0)
+    assert (tmp_path / "public_power_de.json").read_bytes() == b'{"ok": 1}'
+    assert waits[0] == 20 and len(written) == 2
+
+
+def test_fetch_still_stops_on_an_error_that_is_not_passing(tmp_path, monkeypatch):
+    def fake_urlopen(req, timeout):
+        raise urllib.error.HTTPError("u", 400, "Bad Request", {}, None)
+
+    monkeypatch.setattr(ec.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ec.time, "sleep", lambda s: None)
+    with pytest.raises(urllib.error.HTTPError):
+        fetch(tmp_path, ["de"], "a", "b", pause=0)
